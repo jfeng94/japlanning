@@ -32,3 +32,10 @@ GitHub Actions.
   retouched. They are not the maintainer's own work, and the project
   claims no rights to them. It is a personal, non-commercial project; ask
   and any image will be removed.
+- **Fifteen pin icons** (shrimp, dumpling, bento, rice, onigiri, cucumber,
+  pan, dango, taiyaki, knife, chopsticks, wood, brush, pepper, spaghetti in
+  `src/map/icons/`) are from Microsoft's
+  [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), 3D style,
+  © Microsoft Corporation, under the MIT License
+  ([`LICENSES/fluent-emoji.txt`](LICENSES/fluent-emoji.txt)). Each has a
+  grey outline added, and the taiyaki is the fish recoloured.

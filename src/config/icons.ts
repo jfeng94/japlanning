@@ -42,6 +42,23 @@ export const ICONS = {
   donut: "donut.png", // donut shops
   vase: "vase.png", // ceramics and tableware
   scissors: "scissors.png", // kitchen tools, and Kappabashi-style tool streets
+  // From Microsoft's Fluent Emoji 3D set (MIT; LICENSES/fluent-emoji.txt), each with a grey sticker
+  // outline added to sit with the rest, saved as 256 px WebP (2026-11-30).
+  shrimp: "shrimp.webp", // tempura
+  dumpling: "dumpling.webp", // gyoza
+  bento: "bento.webp", // unagi: no eel exists, and unaju comes in a lacquer box
+  rice: "rice.webp", // rice dishes, kamameshi, donburi, teishoku
+  onigiri: "onigiri.webp",
+  cucumber: "cucumber.webp", // tsukemono
+  pan: "pan.webp", // okonomiyaki and monja: a teppan of food
+  dango: "dango.webp", // wagashi, mochi, warabi mochi, dango
+  taiyaki: "taiyaki.webp", // the fish, recoloured golden-brown
+  knife: "knife.webp", // knife shops
+  chopsticks: "chopsticks.webp",
+  wood: "wood.webp", // woodwork
+  brush: "brush.webp", // brushes
+  pepper: "pepper.webp", // Sichuan
+  spaghetti: "spaghetti.webp", // Italian
   // A place still waiting for fitting artwork: grep the data for ",question," to find them.
   question: "question.png",
 } as const;
