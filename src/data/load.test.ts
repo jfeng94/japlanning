@@ -5,6 +5,7 @@ import {
   loadAllLayers,
   loadAllLayersStaged,
   loadLayer,
+  loadFileStaged,
   loadLayerStaged,
   type FetchLike,
   type LoadDeps,
@@ -255,6 +256,43 @@ describe("conditional refresh (docs/proposals/weak-signal.md)", () => {
     const [local, final] = await staged(scriptedFetch({ [coffee.dataUrl]: server('"v2"', GOOD) }));
     expect(final!.places).not.toBe(local!.places);
     expect(final!.places.map((p) => p.name)).toEqual(["Fresh"]);
+  });
+});
+
+describe("loadFileStaged (Japlan's flights and plans)", () => {
+  const url = "/data/flights.csv";
+  async function run(fetch: FetchLike, initial: Record<string, CachedText> = {}) {
+    const { store, deps: d } = deps(fetch, initial);
+    const emitted: string[] = [];
+    await loadFileStaged("flights.csv", d, (t) => emitted.push(t));
+    return { emitted, saved: await store.get("file:flights.csv") };
+  }
+  const saved: CachedText = { text: "old", fetchedAt: "2026-11-01T00:00:00.000Z", etag: '"v1"' };
+  const server = (current: string, body: string) => (init?: RequestInit) =>
+    new Headers(init?.headers).get("If-None-Match") === current
+      ? new Response(null, { status: 304, headers: { ETag: current } })
+      : new Response(body, { status: 200, headers: { ETag: current } });
+
+  it("first launch: the network's copy, saved with its ETag", async () => {
+    const { emitted, saved: s } = await run(scriptedFetch({ [url]: server('"v1"', "new") }));
+    expect(emitted).toEqual(["new"]);
+    expect(s).toEqual({ text: "new", fetchedAt: NOW.toISOString(), etag: '"v1"' });
+  });
+
+  it("unchanged (304): the saved copy once, not again", async () => {
+    const { emitted } = await run(scriptedFetch({ [url]: server('"v1"', "new") }), { "file:flights.csv": saved });
+    expect(emitted).toEqual(["old"]);
+  });
+
+  it("changed: the saved copy, then the new one", async () => {
+    const { emitted, saved: s } = await run(scriptedFetch({ [url]: server('"v2"', "new") }), { "file:flights.csv": saved });
+    expect(emitted).toEqual(["old", "new"]);
+    expect(s?.etag).toBe('"v2"');
+  });
+
+  it("offline: the saved copy stands; with none, nothing", async () => {
+    expect((await run(scriptedFetch({}), { "file:flights.csv": saved })).emitted).toEqual(["old"]);
+    expect((await run(scriptedFetch({}))).emitted).toEqual([]);
   });
 });
 

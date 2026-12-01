@@ -143,6 +143,22 @@ is lighter, because Jerry is standing there.
    isn't in the data yet is added first, as above. The column is public,
    like the rest of the data (Jerry chose that over a record kept on his
    phone, 2026-11-18), and holds dates only, never who went.
+5. **Flights and reservations** (2026-12-01, Japlan,
+   `docs/proposals/m8b-day-timetable.md`). From a booking screenshot,
+   only what's public and useful goes in, never a confirmation code,
+   name, seat, price, card or allergy:
+   - **A flight** is a row of `data/flights.csv`: number, airline,
+     airports (each in `src/config/airports.ts`), and departure and
+     arrival as each airport's local `YYYY-MM-DD HH:MM`. A flight
+     several of us take is one row.
+   - **A reservation** is a row of `data/plans.csv`: the place's id
+     (`food:163`; a place not in the data yet is added first), its local
+     start, an optional end, the party size and a short note.
+   - **A hotel stay** is its lodging row's Check-in and Check-out.
+
+   `npm run snapshot` checks them all (airports known, times real, the
+   flight landing after it leaves, the place open); the tests in
+   `src/plan/plan.test.ts` pin the travel days.
 
 ## Adding an area (2026-11-09)
 

@@ -191,8 +191,11 @@ of two kinds matches either kind's chip.
 
 Holds no private information: name, coordinates, address, link and notes
 (`data/lodging.csv`). No confirmation numbers, PINs or prices. A hotel's
-notes do give the group's check-in and check-out days, with its times
-(Jerry, 2026-11-18): first "No dates" too, changed for the first hotels.
+**Check-in** and **Check-out** columns give the group's stay, local
+date and time (`2026-12-13 15:00`), which Japlan draws as that stay's
+nights and its check-in and check-out (2026-12-01,
+`docs/proposals/m8b-day-timetable.md`). From 2026-11-18 until then the
+dates were in the notes; at first there were no dates at all.
 `hasHours: false`, so the audit never asks for its hours. `onAreaMap:
 true`, so its pins stay on the Area page's map beside the bookmarks,
 whatever the filters say. The tent is its pin.
@@ -207,10 +210,10 @@ never names the host of a home.
 
 **Hotels** (2026-11-18, from Jerry's booking emails): the brand as the
 name and the place as the branch where the brand has others (BOOK HOTEL
-· Jimbocho, Wayfarer Hotel · Shijo, lyf · Ginza), and a note that opens
-with the stay ("Check in Wed Dec 16 from 15:00; check out Sun Dec 20 by
-11:00"), then how to get there. Mizunoto, in Hakone, needed a new area,
-Kowakudani.
+· Jimbocho, Wayfarer Hotel · Shijo, lyf · Ginza), the stay in Check-in
+and Check-out, and a note on how to get there (with anything odd about
+the times, like Mizunoto's "Check-in until 19:30"). Mizunoto, in Hakone,
+needed a new area, Kowakudani.
 
 ## Filter model
 

@@ -20,6 +20,8 @@ import { layers } from "../src/config/layers.ts";
 import { regionOptions } from "../src/config/regions.ts";
 import { formatIdReport, idReport } from "../src/data/ids.ts";
 import { parseLayerCsv } from "../src/data/parse.ts";
+import type { Place } from "../src/data/types.ts";
+import { parseFlights, parsePlans, staysFrom, type PlanWarning } from "../src/plan/parse.ts";
 
 const DATA_DIR = path.resolve(import.meta.dirname, "..", "data");
 const OUT_DIR = path.resolve(import.meta.dirname, "..", "public", "data");
@@ -27,6 +29,8 @@ const OUT_DIR = path.resolve(import.meta.dirname, "..", "public", "data");
 await mkdir(OUT_DIR, { recursive: true });
 
 let failed = false;
+/** Every place, closed ones included: Japlan's plans and stays are checked against them. */
+const allPlaces: Place[] = [];
 for (const layer of layers) {
   const source = path.join(DATA_DIR, `${layer.id}.csv`);
   const out = path.join(OUT_DIR, `${layer.id}.csv`);
@@ -34,6 +38,7 @@ for (const layer of layers) {
     const text = await readFile(source, "utf8");
     const result = parseLayerCsv(text, layer, regionOptions());
     const { places, warnings } = result;
+    allPlaces.push(...places);
     console.log(`${layer.id}: ${places.length} places, ${warnings.length} warnings`);
     for (const w of warnings) {
       console.log(`  row ${w.row ?? "?"}${w.column ? ` ${w.column}` : ""}: ${w.message}`);
@@ -51,5 +56,31 @@ for (const layer of layers) {
     console.error(`${layer.id}: FAILED: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
+
+// Japlan's files (docs/proposals/m8b-day-timetable.md): checked the same way, then copied beside the layers.
+const report = (name: string, count: number, warnings: PlanWarning[]) => {
+  console.log(`${name}: ${count}, ${warnings.length} warnings`);
+  for (const w of warnings) console.log(`  ${w.file}${w.row ? ` row ${w.row}` : ""}: ${w.message}`);
+  if (warnings.length > 0) failed = true;
+};
+for (const file of ["flights.csv", "plans.csv"]) {
+  try {
+    const text = await readFile(path.join(DATA_DIR, file), "utf8");
+    const { warnings, count } =
+      file === "flights.csv"
+        ? (({ flights, warnings }) => ({ warnings, count: flights.length }))(parseFlights(text))
+        : (({ plans, warnings }) => ({ warnings, count: plans.length }))(parsePlans(text, allPlaces));
+    report(file === "flights.csv" ? "flights" : "plans", count, warnings);
+    if (warnings.length === 0) {
+      await writeFile(path.join(OUT_DIR, file), text);
+      console.log(`  -> ${path.relative(process.cwd(), path.join(OUT_DIR, file))}`);
+    }
+  } catch (e) {
+    failed = true;
+    console.error(`${file}: FAILED: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+const stays = staysFrom(allPlaces);
+report("stays (lodging Check-in/Check-out)", stays.stays.length, stays.warnings);
 
 if (failed) process.exit(1);

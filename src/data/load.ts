@@ -86,6 +86,29 @@ export async function loadLayerStaged(
   return final;
 }
 
+/**
+ * A data file that isn't a layer (Japlan's flights.csv and plans.csv,
+ * docs/proposals/m8b-day-timetable.md): the saved copy first, then a
+ * conditional refresh, as for the places (docs/proposals/weak-signal.md).
+ * `emit` gets the text whenever it changes: the saved copy at once, then the
+ * network's only if it differs. Offline or stalled, the saved copy stands.
+ */
+export async function loadFileStaged(file: string, deps: LoadDeps, emit: (text: string) => void): Promise<void> {
+  const key = `file:${file}`;
+  const saved = await deps.store.get(key).catch(() => undefined);
+  if (saved) emit(saved.text);
+  try {
+    const got = await fetchText(deps, `/data/${file}`, saved?.etag);
+    if (got.notModified && !saved) return;
+    const text = got.notModified ? saved!.text : got.text;
+    const etag = got.etag ?? saved?.etag;
+    await deps.store.set(key, { text, fetchedAt: deps.now().toISOString(), ...(etag ? { etag } : {}) });
+    if (text !== saved?.text) emit(text);
+  } catch {
+    /* no network: the saved copy (if any) stands */
+  }
+}
+
 /** Load every layer in parallel. One failing never blocks the others. */
 export function loadAllLayers(layers: LayerConfig[], deps: LoadDeps): Promise<LoadResult[]> {
   return Promise.all(layers.map((layer) => loadLayer(layer, deps)));
