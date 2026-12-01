@@ -35,15 +35,22 @@ measure it again", below):
      same harness: a deploy swapped in on the server left the open app
      on the old page until the update was applied, then on the new one,
      with the old cache gone.
-   - **Why this is safe now.** M7's first cut served the cached page
-     first too, and broke (`m7-offline.md`, "Decisions made while
-     building"): then the worker passed `/basemap/` straight to the
-     network, map archives and their files under paths each deploy
-     replaced, so an old page asked for files the server no longer had.
-     Today the worker keeps every file the page names except `/data/`,
-     whose paths never change and which the loader handles itself; and
-     the page comes from the worker's own cache, not whichever cache
-     matches first.
+   - **Why I thought this was safe, and why it wasn't** (corrected
+     2026-12-01). M7's first cut served the cached page first too, and
+     broke; I put that down to `/basemap/` files the worker passed
+     through. The real cause, reproduced on 2026-12-01 after Jerry's
+     app went white on Update: the install fetched its files through
+     the browser's HTTP cache, which GitHub Pages lets keep a file for
+     10 minutes. After two deploys minutes apart, the new cache held
+     the previous deploy's page beside the new deploy's scripts; once
+     the previous script had left both the HTTP cache and the server,
+     the page couldn't load, and cache-first served it on every launch.
+     Network-first had only hidden this. Fixed in `src/sw.js` the same
+     day: the install fetches with `cache: "reload"`, refuses to install
+     a page naming files it doesn't hold, a launch never serves a page
+     that fails that check, and a worker that finds the shell in use
+     broken takes over at once and reloads the open pages (CLAUDE.md,
+     gotcha 15).
 2. **Data refreshes are conditional** (`src/data/load.ts`,
    `src/data/store.ts`). The saved copy of each CSV keeps the server's
    ETag, and the refresh sends it as `If-None-Match`: an unchanged file

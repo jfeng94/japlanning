@@ -437,6 +437,20 @@ is used only as the **directions hand-off**.
    copy first, and the refresh is conditional (If-None-Match, an empty
    304 when nothing changed) and redraws nothing when nothing changed.
    Keep new launch-time requests off the critical path.
+15. **A worker's cache must hold one deploy, never two** (2026-12-01).
+   GitHub Pages lets the browser keep files 10 minutes, and the
+   install's fetches went through that HTTP cache: after two deploys
+   minutes apart a new cache held the previous page beside the new
+   scripts, the page's own script was gone from the server, and with
+   the page cache-first (gotcha 14) Jerry's app was white on every
+   launch after he tapped Update. `src/sw.js` now precaches with
+   `cache: "reload"`, refuses to install a page naming files it doesn't
+   hold (`isBroken`), never serves such a page, and when the shell in
+   use is broken takes over at once and reloads the open pages. To test
+   a worker change, serve the built site with `Cache-Control:
+   max-age=600` and a 404 for missing `/assets/`, install one build,
+   switch to another, clear the browser cache, then apply the update
+   (the weak-signal proposal's method, extended).
 
 ## Basemap extracts (starting point)
 
