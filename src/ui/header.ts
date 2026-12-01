@@ -1,4 +1,5 @@
 import type { RegionConfig, RegionId } from "../data/types.ts";
+import japlanIcon from "./icons/japlan.webp";
 import settingsIcon from "./icons/settings.webp";
 import updateIcon from "./icons/update.webp";
 import { parseSharedLink } from "./links.ts";
@@ -14,6 +15,8 @@ export interface HeaderHandlers {
   /** A shared link or bare place id was pasted into search. */
   onSharedLink: (placeId: string) => void;
   onSettings: () => void;
+  /** The Japlan button: the day timetable (M8b). */
+  onJaplan: () => void;
 }
 
 export interface HeaderState {
@@ -36,7 +39,7 @@ export const SEARCH_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria
 
 /**
  * One row: the region menu, then (only while a new build is waiting) the
- * update button, then Settings. Search and the filter pages live in the
+ * update button, then Japlan and Settings. Search and the filter pages live in the
  * panel's footer, near the thumb; the search field itself still expands
  * across this row and collapses on Cancel.
  */
@@ -48,6 +51,7 @@ export function mountHeader(root: HTMLElement, regions: RegionConfig[], h: Heade
       <button type="button" class="menu-button region-button"><span class="label"></span><span class="caret">▾</span></button>
       <span class="spacer"></span>
       <button type="button" class="icon-button update-button" aria-label="Update ready. Tap to reload." title="Update ready" hidden><img alt="" draggable="false"></button>
+      <button type="button" class="icon-button japlan-button" aria-label="Japlan" title="Japlan"><img alt="" draggable="false"></button>
       <button type="button" class="icon-button settings-button" aria-label="Settings"><img alt="" draggable="false"></button>
     </div>
     <div class="topbar-search" hidden>
@@ -67,6 +71,7 @@ export function mountHeader(root: HTMLElement, regions: RegionConfig[], h: Heade
   const input = $<HTMLInputElement>(".search");
 
   $<HTMLImageElement>(".settings-button img").src = settingsIcon;
+  $<HTMLImageElement>(".japlan-button img").src = japlanIcon;
   $<HTMLImageElement>(".update-button img").src = updateIcon;
 
   // The update waits here until it's wanted, instead of a toast that interrupts.
@@ -87,6 +92,7 @@ export function mountHeader(root: HTMLElement, regions: RegionConfig[], h: Heade
   );
 
   settingsButton.addEventListener("click", h.onSettings);
+  $(".japlan-button").addEventListener("click", h.onJaplan);
 
   const showSearch = (show: boolean) => {
     searchRow.hidden = !show;

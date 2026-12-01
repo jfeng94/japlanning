@@ -1,8 +1,12 @@
 # M8b. Japlan: the day timetable
 
-Status: **proposed** (2026-12-01). Waiting on Jerry's go. Began as a
-flights-only proposal the same day; Jerry folded flights into the day
-view (CLAUDE.md, M8b).
+Status: **built** (2026-12-01), with Jerry's two flights, four
+reservations and four hotel stays. Began as a flights-only proposal the
+same day; Jerry folded flights into the day view (CLAUDE.md, M8b).
+Changed while building: flights.csv gained an **Airline** column (the
+card says "ZIPAIR ZG025"); an hour is 56 px and a flight's block an
+hour, so a block's three lines fit; the date and band stay pinned
+above the grid, which opens scrolled to the day's first event.
 
 ## Decided with Jerry (2026-12-01)
 

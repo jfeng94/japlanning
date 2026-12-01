@@ -1872,3 +1872,245 @@ button {
   color: var(--muted);
   font-size: 0.8rem;
 }
+
+/* ---------- Japlan, the day timetable (M8b, docs/proposals/m8b-day-timetable.md) ---------- */
+
+/* One height whether it shows a day or a card, so the sheet doesn't jump. */
+.sheet.japlan-sheet {
+  height: 85vh;
+  height: 85dvh;
+}
+
+.japlan-top {
+  position: sticky;
+  top: -0.75rem;
+  z-index: 2;
+  margin: -0.75rem -1rem 0;
+  padding: 0 1rem;
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--rule);
+}
+
+.japlan-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0 0.2rem;
+}
+
+.japlan-step {
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.japlan-step:disabled {
+  opacity: 0.3;
+}
+
+.japlan-date {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+}
+
+.japlan-date strong {
+  font-size: 1.05rem;
+}
+
+.japlan-date span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.japlan-band {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.4rem 0 0.6rem;
+}
+
+.japlan-band:empty {
+  display: none;
+}
+
+.japlan-chip {
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+  background: var(--chip);
+  color: var(--fg);
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.japlan-chip.is-stay {
+  border-color: transparent;
+}
+
+.japlan-chip.is-arrival,
+.japlan-chip.is-departure {
+  border-color: var(--location);
+}
+
+.japlan-quiet {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.japlan-grid {
+  position: relative;
+  margin-top: 1rem;
+}
+
+.japlan-hour {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.japlan-hour span {
+  position: absolute;
+  top: -0.55rem;
+  left: 0;
+  padding-right: 0.3rem;
+  background: var(--bg-raised);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.japlan-block {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  overflow: hidden;
+  padding: 0.2rem 0.45rem;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-raised));
+  color: var(--fg);
+  text-align: left;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
+.japlan-block.is-departure,
+.japlan-block.is-arrival {
+  border-left-color: var(--location);
+  background: color-mix(in srgb, var(--location) 14%, var(--bg-raised));
+}
+
+.japlan-block.is-check-in,
+.japlan-block.is-check-out {
+  border-left-color: var(--muted);
+  background: var(--chip);
+}
+
+.japlan-block-time {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.japlan-block-title {
+  font-weight: 600;
+}
+
+.japlan-block-detail {
+  color: var(--muted);
+}
+
+.japlan-now {
+  position: absolute;
+  left: 3rem;
+  right: 0;
+  height: 0;
+  border-top: 2px solid var(--bad);
+  pointer-events: none;
+}
+
+.japlan-now::before {
+  content: "";
+  position: absolute;
+  left: -0.3rem;
+  top: -0.35rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--bad);
+}
+
+.japlan-back {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 0.25rem 0;
+}
+
+.japlan-card {
+  margin-top: 0.5rem;
+}
+
+.japlan-kind {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.japlan-card h3 {
+  margin: 0.15rem 0 0.75rem;
+  font-size: 1.2rem;
+}
+
+.japlan-card dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.45rem 0.9rem;
+  margin: 0 0 1rem;
+}
+
+.japlan-card dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.japlan-card dd {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.japlan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.japlan-action {
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.japlan-note {
+  color: var(--muted);
+}

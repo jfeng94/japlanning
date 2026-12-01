@@ -19,7 +19,10 @@ import {
 import { TRANSIT_LINES } from "../config/transit.ts";
 import { areaAt } from "../data/areas.ts";
 import { browserDeps } from "../data/browser.ts";
-import { loadAllLayersStaged } from "../data/load.ts";
+import { loadAllLayersStaged, loadFileStaged } from "../data/load.ts";
+import { buildItinerary } from "../plan/days.ts";
+import { parseFlights, parsePlans, staysFrom } from "../plan/parse.ts";
+import { mountJaplan, type JaplanSource } from "./japlan.ts";
 import type { LoadResult, Place, RegionId } from "../data/types.ts";
 import { applyFilters, areaLook, areaScope, areaScopeKey, sinkUnknownHours, tapArea, type ApplyOptions, type AreaLook, type HoursInput } from "../filter/apply.ts";
 import { inBbox, sortByDistance } from "../geo/distance.ts";
@@ -207,6 +210,51 @@ export function mountApp(root: HTMLElement): AppHandle {
         }),
     }),
   );
+  // Japlan, the day timetable (M8b, docs/proposals/m8b-day-timetable.md): a sheet over everything.
+  const japlanSheet = createSheet(root, "Japlan", () => japlan.render());
+  japlanSheet.body.parentElement!.classList.add("japlan-sheet");
+  const japlan = mountJaplan(japlanSheet.body, {
+    source: japlanSource,
+    onPlaceCard: (id) => {
+      japlanSheet.close();
+      openPlaceById(id);
+    },
+    onShowOnMap: (id) => {
+      japlanSheet.close();
+      if (!openPlaceById(id)) return;
+      // The card opens at half; for the map, drop it to its strip once the selection has presented.
+      const place = places.find((p) => p.id === id);
+      setTimeout(() => {
+        panel.setHeight("strip");
+        if (place) view.focus(place.lng, place.lat);
+      }, 0);
+    },
+  });
+  /** Japlan's files as last loaded (data/flights.csv, data/plans.csv); the stays come from the lodging places. */
+  const planTexts: { flights?: string; plans?: string } = {};
+  let japlanMemo: { key: unknown[]; source: JaplanSource } | undefined;
+  function japlanSource(): JaplanSource | undefined {
+    if (planTexts.flights === undefined && planTexts.plans === undefined && places.length === 0) return undefined;
+    const key = [planTexts.flights, planTexts.plans, places];
+    if (japlanMemo && japlanMemo.key.every((k, i) => k === key[i])) return japlanMemo.source;
+    const byId = new Map(places.map((p) => [p.id, p]));
+    const itinerary = buildItinerary({
+      flights: planTexts.flights ? parseFlights(planTexts.flights).flights : [],
+      plans: planTexts.plans ? parsePlans(planTexts.plans, places).plans : [],
+      stays: staysFrom(places).stays,
+      placeName: (id) => {
+        const p = byId.get(id);
+        return p && (p.branch ? `${p.name} · ${p.branch}` : p.name);
+      },
+    });
+    japlanMemo = { key, source: { itinerary, place: (id) => byId.get(id) } };
+    return japlanMemo.source;
+  }
+  /** Redraw Japlan if it's open (its data changed). */
+  function refreshJaplan(): void {
+    if (japlanSheet.isOpen()) japlan.render();
+  }
+
   const diagnostics = mountDiagnostics(diagSheet.body, () => void reload(), async () => {
     const u = await appUsage(basemaps, regions);
     return [{ label: "Stored by this app", value: `${formatMb(u.maps + u.shell)}: maps ${formatMb(u.maps)}${u.regions.length ? ` (${u.regions.join(", ")})` : ""}, app ${formatMb(u.shell)}`, ok: null }];
@@ -230,6 +278,7 @@ export function mountApp(root: HTMLElement): AppHandle {
     },
     onSharedLink: (id) => openPlaceById(id),
     onSettings: settingsSheet.open,
+    onJaplan: japlanSheet.open,
   });
 
   /** Offline basemaps (M7): downloaded whole, kept as Blobs in IndexedDB. */
@@ -1200,6 +1249,13 @@ export function mountApp(root: HTMLElement): AppHandle {
 
   /** Staged: whatever is on the device renders first, the network result replaces it. */
   async function reload(): Promise<void> {
+    // Japlan's files load beside the layers, saved copy first; they never hold up the places.
+    for (const [file, key] of [["flights.csv", "flights"], ["plans.csv", "plans"]] as const) {
+      void loadFileStaged(file, browserDeps(), (text) => {
+        planTexts[key] = text;
+        refreshJaplan();
+      });
+    }
     loading = true;
     /** The last update only confirmed the saved data, so the screen is already right. */
     let settledQuietly = false;
@@ -1225,6 +1281,7 @@ export function mountApp(root: HTMLElement): AppHandle {
         refreshHours();
         render();
         onDataArrived();
+        refreshJaplan();
       });
     } finally {
       loading = false;
