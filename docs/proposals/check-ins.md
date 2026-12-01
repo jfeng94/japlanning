@@ -1,12 +1,14 @@
 # Check-ins, and keeping what's on the phone
 
-Status: **proposed** (2026-12-01). Waiting on Jerry's go and the open
-points at the end.
+Status: **proposed** (2026-12-01; spontaneous check-ins and the header
+button added the same day). Waiting on Jerry's go and the open points
+at the end.
 
 ## Why
 
-Jerry wants to record the trip as it happens: check in at a place, with
-a note and photos, and see it on the place's card and in Japlan. And
+Jerry wants to record the trip as it happens: check in at a place, or
+anywhere at all, with a note and photos, and see it on the place's card,
+on the map and in Japlan. And
 what the app keeps on the phone should survive a wipe. Reinstalling to
 recover from the white screen (gotcha 15) lost his bookmarks.
 
@@ -15,6 +17,11 @@ recover from the white screen (gotcha 15) lost his bookmarks.
 - **On the phone only, for now.** Check-ins are personal, kept in the
   app's own storage beside the bookmarks, with no accounts and no
   server. Nothing goes in the public data files.
+- **Anywhere, not only at places** (Jerry, the same day): a check-in
+  can be spontaneous, tagged with where the phone is (the spot a photo
+  was taken), with no place in the data at all.
+- **A Check in button in the header**, with the flag-on-a-mountain icon
+  Jerry found (`src/ui/icons/checkin.webp`).
 - **Built so a sync service can follow.** Everything the app records
   goes through one small storage layer, so a later hosted backend
   (Supabase or Cloudflare, with sign-in) plugs in behind it, and the
@@ -24,21 +31,31 @@ recover from the white screen (gotcha 15) lost his bookmarks.
 
 ## What you see
 
-**On a place's card**, a **Check in** button:
-1. One tap records now, at that place, in its own local time.
-2. A small sheet opens to add a note and photos (iOS's photo picker
-   works in a Home Screen app), or change the time ("I was here at
-   lunch"); it saves as you go, and Delete removes it.
-3. The card then lists its check-ins: "Fri, Dec 18 · 07:41", the note,
-   and photo thumbnails that open full-screen.
+**The flag button in the header** checks in:
+1. **With a place's card open, at that place.** One tap records now, in
+   the place's own local time.
+2. **Otherwise, where you are.** One tap records now and the phone's
+   position (with its accuracy). If a place in the data is within about
+   50 m, the sheet offers it: "At Koffee Mameya Kakeru?", one tap to
+   link. Underground with no fix, it takes the last position from the
+   past few minutes; with none, the check-in saves without a spot and
+   the sheet offers "Use my location" again later.
+3. Either way, a small sheet opens to add a note and photos (iOS's
+   photo picker works in a Home Screen app), or change the time ("I was
+   here at lunch"); it saves as you go, and Delete removes it.
 
-**In Japlan**, each check-in is an event on its day at its time, in its
-own colour, in the grid and the list. Tapping it opens its info card
-(note, photos, Place card, Show on map, Edit). Plans show what was
-booked; check-ins show what happened.
+**On a place's card**, its check-ins: "Fri, Dec 18 · 07:41", the note,
+and photo thumbnails that open full-screen.
 
-**On the map**, a checked-in place's pin gets a small mark, as
-bookmarked ones do.
+**On the map**, every check-in is a small flag at its spot (a linked
+one at its place's pin). Tapping a flag opens its card: time, area
+("near Gion", from the area shapes Here uses), note, photos, and the
+linked place if any.
+
+**In Japlan**, each check-in is an event on its day at its local time,
+in its own colour, in the grid and the list; tapping it opens the same
+card, with Show on map. Plans show what was booked; check-ins show what
+happened.
 
 ## Storage
 
@@ -46,10 +63,17 @@ bookmarked ones do.
   are. The app already asks for persistent storage before the first map
   download (`navigator.storage.persist()`), which makes WebKit much less
   likely to clear it.
-- **A check-in** is a record: an id, the place's id, the instant and
-  the place's zone, a note, its photos' ids, when it was made and last
-  changed, and a deleted flag rather than a real delete, so a later sync
-  can tell "deleted here" from "never seen".
+- **A check-in** is a record: an id; the place's id if it's linked to
+  one; its spot (latitude, longitude, accuracy) if it has one; the
+  instant and its zone (the place's region's, or the region whose map
+  box holds the spot, else the phone's); a note; its photos' ids; when
+  it was made and last changed; and a deleted flag rather than a real
+  delete, so a later sync can tell "deleted here" from "never seen".
+- **Location** goes through the app's own locate code and Location
+  setting (M6), with the same iOS caveats (gotcha 10). A photo's own
+  GPS tag would be better still for "where this was taken", but iOS may
+  strip it from photos picked in a web page; the build checks on
+  Jerry's phone and uses it when it's there.
 - **Photos** are shrunk on the phone before they're stored: about 1600
   px on the long side as JPEG (about 300 KB, against 3 to 5 MB from the
   camera), plus a small thumbnail. `createImageBitmap` already turns
@@ -82,8 +106,9 @@ with the app. The sync step would remove that limit.
 Each step deploys on its own:
 1. The storage layer and bookmarks moved onto it (with their existing
    tests, plus a migration from today's key).
-2. Check-ins with notes: the button, the sheet, the card's list,
-   Japlan's events, the pin mark.
+2. Check-ins with notes: the header button, at a place or at your
+   position, the nearest-place offer, the sheet, the card's list, the
+   map's flags, Japlan's events.
 3. Photos: picking, shrinking, thumbnails, the full-screen view.
 4. Backup and restore, and the last-backup line.
 
@@ -97,20 +122,18 @@ reinstalling.
 
 - `src/journal/` (new): `store.ts`, `photos.ts`, `backup.ts`, tests
 - `src/data/bookmarks.ts` (onto the journal)
-- `src/ui/checkin-sheet.ts` (new), `src/ui/detail.ts` (the button and
-  the list), `src/ui/japlan.ts` and `src/plan/days.ts` (check-in
-  events), the pin renderers (the mark), `src/ui/settings-sheet.ts`
+- `src/ui/checkin-sheet.ts` (new), `src/ui/header.ts` (the flag
+  button) and `src/ui/icons/checkin.webp`, `src/ui/detail.ts` (the
+  card's list), `src/map/` (a flags layer), `src/ui/japlan.ts` and
+  `src/plan/days.ts` (check-in events), `src/ui/settings-sheet.ts`
   (backup and restore), `src/ui/app.ts`, `src/style.css`
 - `CLAUDE.md`, `docs/design/regions-layers-filters.md`
 
 ## Open points for Jerry
 
-1. **Where the Check in button sits** on the card: beside the bookmark
-   in the card's header strip (one tap from anywhere) *(recommended)*,
-   or with the card's other actions further down.
-2. **Photos in the backup file**: in it, so one file restores
+1. **Photos in the backup file**: in it, so one file restores
    everything *(recommended; it can run to tens of MB)*, or check-ins
    and notes only, small enough to mail.
-3. **Visited**: a check-in stays private. The public Visited column
+2. **Visited**: a check-in stays private. The public Visited column
    stays a chat edit ("we went to X"), unless you want the backup file
    to double as the list Claude copies Visited dates from.
