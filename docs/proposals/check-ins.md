@@ -45,17 +45,21 @@ recover from the white screen (gotcha 15) lost his bookmarks.
    here at lunch"); it saves as you go, and Delete removes it.
 
 **On a place's card**, its check-ins: "Fri, Dec 18 · 07:41", the note,
-and photo thumbnails that open full-screen.
+and photo thumbnails that open full-screen. The place's pin gets a small
+mark, as bookmarked ones do.
 
-**On the map**, every check-in is a small flag at its spot (a linked
-one at its place's pin). Tapping a flag opens its card: time, area
-("near Gion", from the area shapes Here uses), note, photos, and the
-linked place if any.
+**On the map**, a check-in that isn't at a known place is a small flag
+at its spot (Jerry, the same day: only those; one at a place shows on
+that place's card and pin instead). Tapping a flag opens its card: time,
+area ("near Gion", from the area shapes Here uses), note and photos.
 
 **In Japlan**, each check-in is an event on its day at its local time,
-in its own colour, in the grid and the list; tapping it opens the same
-card, with Show on map. Plans show what was booked; check-ins show what
-happened.
+in its own colour, in the grid and the list; tapping it opens its card
+(the place's check-in card, or the flag's), with Show on map. Plans show
+what was booked; check-ins show what happened.
+- **A check-ins toggle** beside the list/hours button (Jerry, the same
+  day) hides them, leaving only flights, stays and plans. Remembered on
+  the device, like the view.
 
 ## Storage
 
@@ -108,7 +112,7 @@ Each step deploys on its own:
    tests, plus a migration from today's key).
 2. Check-ins with notes: the header button, at a place or at your
    position, the nearest-place offer, the sheet, the card's list, the
-   map's flags, Japlan's events.
+   pin mark, the map's flags, Japlan's events and its toggle.
 3. Photos: picking, shrinking, thumbnails, the full-screen view.
 4. Backup and restore, and the last-backup line.
 
@@ -124,8 +128,9 @@ reinstalling.
 - `src/data/bookmarks.ts` (onto the journal)
 - `src/ui/checkin-sheet.ts` (new), `src/ui/header.ts` (the flag
   button) and `src/ui/icons/checkin.webp`, `src/ui/detail.ts` (the
-  card's list), `src/map/` (a flags layer), `src/ui/japlan.ts` and
-  `src/plan/days.ts` (check-in events), `src/ui/settings-sheet.ts`
+  card's list), `src/map/` (the pin mark and a flags layer),
+  `src/ui/japlan.ts` and `src/plan/days.ts` (check-in events and the
+  toggle), `src/ui/settings-sheet.ts`
   (backup and restore), `src/ui/app.ts`, `src/style.css`
 - `CLAUDE.md`, `docs/design/regions-layers-filters.md`
 
