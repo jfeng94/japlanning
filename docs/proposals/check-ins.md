@@ -137,3 +137,7 @@ reinstalling.
 2. **Visited**: a check-in stays private. The public Visited column
    stays a chat edit ("we went to X"), unless you want the backup file
    to double as the list Claude copies Visited dates from.
+3. **The flag with a place's card open**: it checks in at that place
+   *(recommended: one button, one habit)*, or the card gets its own
+   Check in button and the header's flag is only for checking in where
+   you are.
