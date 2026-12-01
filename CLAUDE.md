@@ -512,7 +512,9 @@ proposal in `docs/proposals/` before work starts.
     files under `data/` with no names, codes, prices or allergies.
   - **Tapping an event opens an info card inside Japlan**, with
     buttons on to the place's card or the map; while it's open the
-    sheet's × becomes Back. Swiping left or right steps a day.
+    sheet's × becomes Back. Swiping left or right steps a day. A
+    button beside Today switches the hour grid to a short list of the
+    day's events, remembered on the device.
   - **M10's trip** may later add its stops as plans.
 - **M9. Wide layout.** List beside map on iPad and desktop.
 - **M10. Trip planner** (after the main milestones; icon in

@@ -16,6 +16,12 @@ After Jerry's first look (2026-12-01):
   slide; on a card, swiping right goes back. Only a quick (under a
   second), clearly sideways stroke of 60 px or more counts, so
   scrolling the hours never changes the day.
+- **A list view** (Jerry, the same day): a button beside Today turns
+  the hour grid into a short list of the day's events, one row each
+  (time, title, detail), tapping into the same info card. The band stays
+  pinned above it. On today, a "Now" line falls between past rows
+  (dimmed) and the rest. The choice is remembered on the device
+  (`localStorage`, `japlan-view`); swipes and ‹ › work the same.
 
 ## Decided with Jerry (2026-12-01)
 

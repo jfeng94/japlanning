@@ -2136,13 +2136,106 @@ button {
   color: var(--muted);
 }
 
+.japlan-view {
+  width: 2.2rem;
+  height: 2.2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+}
+
+/* The list view: one row per event, the band still pinned above it. */
+.japlan-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.japlan-row {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-raised));
+  color: var(--fg);
+  text-align: left;
+}
+
+.japlan-row.is-departure,
+.japlan-row.is-arrival {
+  border-left-color: var(--location);
+  background: color-mix(in srgb, var(--location) 10%, var(--bg-raised));
+}
+
+.japlan-row.is-check-in,
+.japlan-row.is-check-out {
+  border-left-color: var(--muted);
+  background: var(--chip);
+}
+
+.japlan-row.is-past {
+  opacity: 0.55;
+}
+
+.japlan-row-time {
+  flex: none;
+  min-width: 3rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.japlan-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.japlan-row-title {
+  font-weight: 600;
+}
+
+.japlan-row-detail {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.japlan-list-now {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--bad);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.japlan-list-now::after {
+  content: "";
+  flex: 1;
+  border-top: 2px solid var(--bad);
+}
+
 /* A day changed by swiping or ‹ ›: slides in from the side it came from. */
 .japlan.slide-next .japlan-band,
+.japlan.slide-next .japlan-list,
 .japlan.slide-next .japlan-grid {
   animation: japlan-from-right 0.2s ease-out;
 }
 
 .japlan.slide-prev .japlan-band,
+.japlan.slide-prev .japlan-list,
 .japlan.slide-prev .japlan-grid {
   animation: japlan-from-left 0.2s ease-out;
 }
@@ -2163,6 +2256,7 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .japlan .japlan-band,
+  .japlan .japlan-list,
   .japlan .japlan-grid {
     animation: none !important;
   }

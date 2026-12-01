@@ -41,6 +41,29 @@ const MIN_BLOCK = 40;
 
 type Card = { kind: "event"; event: PlanEvent } | { kind: "stay"; stay: Stay };
 
+/** The day as an hour grid, or as a short list of its events (Jerry, 2026-12-01); remembered on the device. */
+type View = "hours" | "list";
+const VIEW_KEY = "japlan-view";
+
+function readView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "hours";
+  } catch {
+    return "hours";
+  }
+}
+
+function saveView(view: View): void {
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    /* private mode: the choice lasts this session */
+  }
+}
+
+const LIST_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>`;
+const HOURS_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M8.5 3.5v17"/></svg>`;
+
 export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
   const root = document.createElement("div");
   root.className = "japlan";
@@ -49,6 +72,7 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
   /** The day on show, kept across opens so the sheet comes back where it was. */
   let date: string | undefined;
   let card: Card | undefined;
+  let view: View = readView();
 
   // Swipe left for the next day, right for the previous; on a card, right goes back to the day.
   // Only a clearly sideways, quick stroke counts, so scrolling the hours never changes the day.
@@ -139,7 +163,15 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
     const title = el("div", "japlan-date");
     title.append(el("strong", undefined, dayLabel(day.date)), el("span", undefined, day.zone ? zoneLabel(day.zone) : ""));
     const today = button("chip japlan-today", "Today", "Go to today", () => go(openingDate(itinerary, phoneToday())));
-    nav.append(prev, title, next, today);
+    const toggle = button("japlan-view", "", view === "list" ? "Show by the hour" : "Show as a list", () => {
+      view = view === "list" ? "hours" : "list";
+      saveView(view);
+      render();
+      scrollToFirst();
+    });
+    toggle.innerHTML = view === "list" ? HOURS_ICON : LIST_ICON;
+    toggle.setAttribute("aria-pressed", String(view === "list"));
+    nav.append(prev, title, next, today, toggle);
 
     const band = el("div", "japlan-band");
     if (day.stay) {
@@ -152,7 +184,32 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
     // The date and the band stay pinned above the grid as it scrolls.
     const top = el("div", "japlan-top");
     top.append(nav, band);
-    root.append(top, grid(day));
+    root.append(top, view === "list" ? list(day) : grid(day));
+  }
+
+  /** The day's timed events as one row each, in order; on today, a marker where now falls. */
+  function list(day: Day): HTMLElement {
+    const ol = el("ol", "japlan-list");
+    const now = day.zone ? localAt(Date.now(), day.zone) : undefined;
+    let nowShown = now?.date !== day.date;
+    for (const event of day.grid) {
+      if (!nowShown && now && event.when.time > now.time) {
+        ol.append(el("li", "japlan-list-now", `Now · ${now.time}`));
+        nowShown = true;
+      }
+      const li = el("li");
+      const row = button(`japlan-row is-${event.kind}`, "", `${event.when.time} ${event.title}`, () => openCard({ kind: "event", event }));
+      const ends = event.plan?.endMinutes !== undefined ? `–${event.end}` : "";
+      const main = el("span", "japlan-row-main");
+      main.append(el("span", "japlan-row-title", event.title));
+      if (event.detail) main.append(el("span", "japlan-row-detail", event.detail));
+      row.append(el("span", "japlan-row-time", `${event.when.time}${ends}`), main);
+      if (now && now.date === day.date && event.when.time <= now.time) row.classList.add("is-past");
+      li.append(row);
+      ol.append(li);
+    }
+    if (!nowShown && now && day.grid.length > 0) ol.append(el("li", "japlan-list-now", `Now · ${now.time}`));
+    return ol;
   }
 
   function grid(day: Day): HTMLElement {
@@ -190,6 +247,10 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
 
   /** Bring the day's first event (or 08:00) to just under the pinned date and band. */
   function scrollToFirst(): void {
+    if (view === "list") {
+      body.scrollTop = 0; // a short list starts at the top
+      return;
+    }
     const g = root.querySelector<HTMLElement>(".japlan-grid");
     const top = root.querySelector<HTMLElement>(".japlan-top");
     if (!g || !top) return;
