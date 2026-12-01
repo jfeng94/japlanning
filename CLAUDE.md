@@ -494,14 +494,16 @@ proposal in `docs/proposals/` before work starts.
     duration;
   - a way to step between days, and a jump back to today.
 
-  It opens on today's date (Tokyo time). Open questions for the
-  proposal:
-  - **Where the entries live.** The site is public, so a flight time
-    with a name in a data file is public too. Options: first names only,
-    like Lodging's Who, or kept off the public site.
-  - **Whether an entry links to its place's card**, a reservation to
-    its restaurant for example.
-  - **How it relates to M10's trip.**
+  Proposed 2026-12-01 as **Japlan** (`docs/proposals/m8b-day-timetable.md`),
+  with Jerry's answers to the open questions:
+  - **A "Japlan" button** in the header opens it.
+  - **Local time:** each event at the wall-clock time where it happens;
+    "today" is the phone's date (not Tokyo time, as first planned).
+  - **Flights, hotel stays and reservations** first, in public data
+    files under `data/` with no names, codes, prices or allergies.
+  - **Tapping an event opens an info card inside Japlan**, with
+    buttons on to the place's card or the map.
+  - **M10's trip** may later add its stops as plans.
 - **M9. Wide layout.** List beside map on iPad and desktop.
 - **M10. Trip planner** (after the main milestones; icon in
   `src/ui/icons/trip.webp`). Each card gets "Add to trip" / "Remove from
