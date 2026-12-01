@@ -25,6 +25,8 @@ export interface JaplanHandlers {
   onPlaceCard(placeId: string): void;
   /** Leave Japlan for the place on the map. */
   onShowOnMap(placeId: string): void;
+  /** The sheet's head button: Back to the day while a card is open (`back`), else close. */
+  setBack(back: (() => void) | undefined, label?: string): void;
 }
 
 export interface Japlan {
@@ -48,18 +50,72 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
   let date: string | undefined;
   let card: Card | undefined;
 
+  // Swipe left for the next day, right for the previous; on a card, right goes back to the day.
+  // Only a clearly sideways, quick stroke counts, so scrolling the hours never changes the day.
+  let touch: { x: number; y: number; t: number } | undefined;
+  body.addEventListener(
+    "touchstart",
+    (e) => {
+      const t = e.touches[0];
+      touch = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, t: Date.now() } : undefined;
+    },
+    { passive: true },
+  );
+  body.addEventListener(
+    "touchend",
+    (e) => {
+      const start = touch;
+      touch = undefined;
+      const t = e.changedTouches[0];
+      if (!start || !t) return;
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy) || Date.now() - start.t > 1000) return;
+      if (card) {
+        if (dx > 0) backToDay();
+        return;
+      }
+      step(dx < 0 ? 1 : -1);
+    },
+    { passive: true },
+  );
+
+  /** One day on or back, within the trip, sliding in from the side it comes from. */
+  function step(delta: 1 | -1): void {
+    const itinerary = h.source()?.itinerary;
+    if (!itinerary || !date) return;
+    const to = addDays(date, delta);
+    if (!itinerary.byDate.has(to)) return;
+    go(to);
+    root.classList.remove("slide-next", "slide-prev");
+    void root.offsetWidth; // restart the animation
+    root.classList.add(delta > 0 ? "slide-next" : "slide-prev");
+  }
+
+  function backToDay(): void {
+    card = undefined;
+    render();
+    scrollToFirst();
+  }
+
   function render(): void {
     const src = h.source();
     root.replaceChildren();
     if (!src || src.itinerary.days.length === 0) {
+      h.setBack(undefined);
       root.append(note(src ? "No plans yet. Flights, reservations and hotel stays show here once they're in the data." : "Loading…"));
       return;
     }
     const { itinerary } = src;
     if (date === undefined || !itinerary.byDate.has(date)) date = openingDate(itinerary, phoneToday());
     const day = itinerary.byDate.get(date!)!;
-    if (card) renderCard(src, day, card);
-    else renderDay(src, day);
+    if (card) {
+      h.setBack(backToDay, `Back to ${dayLabel(day.date)}`);
+      renderCard(src, card);
+    } else {
+      h.setBack(undefined);
+      renderDay(src, day);
+    }
   }
 
   function go(to: string | undefined): void {
@@ -76,8 +132,8 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
     const last = itinerary.days[itinerary.days.length - 1]!.date;
 
     const nav = el("div", "japlan-nav");
-    const prev = button("japlan-step", "‹", "Previous day", () => go(addDays(day.date, -1)));
-    const next = button("japlan-step", "›", "Next day", () => go(addDays(day.date, 1)));
+    const prev = button("japlan-step", "‹", "Previous day", () => step(-1));
+    const next = button("japlan-step", "›", "Next day", () => step(1));
     prev.disabled = day.date <= first;
     next.disabled = day.date >= last;
     const title = el("div", "japlan-date");
@@ -152,12 +208,7 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
     body.scrollTop = 0;
   }
 
-  function renderCard(src: JaplanSource, day: Day, c: Card): void {
-    const back = button("japlan-back", `‹ ${dayLabel(day.date)}`, "Back to the day", () => {
-      card = undefined;
-      render();
-      scrollToFirst();
-    });
+  function renderCard(src: JaplanSource, c: Card): void {
     const box = el("article", "japlan-card");
     const rows: [string, string][] = [];
     const actions = el("div", "japlan-actions");
@@ -206,7 +257,7 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
     const dl = el("dl");
     for (const [k, v] of rows) dl.append(el("dt", undefined, k), el("dd", undefined, v));
     box.append(dl, actions);
-    root.append(back, box);
+    root.append(box);
   }
 
   return {

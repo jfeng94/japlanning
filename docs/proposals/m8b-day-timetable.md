@@ -8,6 +8,15 @@ card says "ZIPAIR ZG025"); an hour is 56 px and a flight's block an
 hour, so a block's three lines fit; the date and band stay pinned
 above the grid, which opens scrolled to the day's first event.
 
+After Jerry's first look (2026-12-01):
+- **× closes Japlan**, like the filter pages' strip, instead of "Done".
+- **On an event's card, that button is Back** (‹ before the title),
+  returning to the day; the card's own back link went.
+- **Swipe left for the next day, right for the previous**, with a short
+  slide; on a card, swiping right goes back. Only a quick (under a
+  second), clearly sideways stroke of 60 px or more counts, so
+  scrolling the hours never changes the day.
+
 ## Decided with Jerry (2026-12-01)
 
 - **The "Japlan" button** in the header opens it, with the blueprint

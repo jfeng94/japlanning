@@ -511,7 +511,8 @@ proposal in `docs/proposals/` before work starts.
   - **Flights, hotel stays and reservations** first, in public data
     files under `data/` with no names, codes, prices or allergies.
   - **Tapping an event opens an info card inside Japlan**, with
-    buttons on to the place's card or the map.
+    buttons on to the place's card or the map; while it's open the
+    sheet's × becomes Back. Swiping left or right steps a day.
   - **M10's trip** may later add its stops as plans.
 - **M9. Wide layout.** List beside map on iPad and desktop.
 - **M10. Trip planner** (after the main milestones; icon in

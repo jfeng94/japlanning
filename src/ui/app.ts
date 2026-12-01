@@ -211,7 +211,7 @@ export function mountApp(root: HTMLElement): AppHandle {
     }),
   );
   // Japlan, the day timetable (M8b, docs/proposals/m8b-day-timetable.md): a sheet over everything.
-  const japlanSheet = createSheet(root, "Japlan", () => japlan.render());
+  const japlanSheet = createSheet(root, "Japlan", () => japlan.render(), { closeIcon: true });
   japlanSheet.body.parentElement!.classList.add("japlan-sheet");
   const japlan = mountJaplan(japlanSheet.body, {
     source: japlanSource,
@@ -219,6 +219,7 @@ export function mountApp(root: HTMLElement): AppHandle {
       japlanSheet.close();
       openPlaceById(id);
     },
+    setBack: (back, label) => japlanSheet.setBack(back, label),
     onShowOnMap: (id) => {
       japlanSheet.close();
       if (!openPlaceById(id)) return;

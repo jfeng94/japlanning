@@ -1588,6 +1588,30 @@ button {
   padding: 0.25rem 0.5rem;
 }
 
+.sheet-close.is-icon {
+  width: 2.2rem;
+  height: 2.2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: -0.5rem;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+/* Back (Japlan's event card): before the title, where back is elsewhere in the app. */
+.sheet-head.is-back {
+  justify-content: flex-start;
+  gap: 0.25rem;
+}
+
+.sheet-head.is-back .sheet-close {
+  order: -1;
+  margin: 0 0 0 -0.6rem;
+  color: var(--accent);
+}
+
 .sheet-body {
   overflow-y: auto;
   padding: 0.75rem 1rem max(1rem, env(safe-area-inset-bottom));
@@ -1881,6 +1905,11 @@ button {
   height: 85dvh;
 }
 
+/* The body fills the sheet, so a swipe anywhere below a short card still reaches Japlan. */
+.japlan-sheet .sheet-body {
+  flex: 1;
+}
+
 .japlan-top {
   position: sticky;
   top: -0.75rem;
@@ -2052,16 +2081,8 @@ button {
   background: var(--bad);
 }
 
-.japlan-back {
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font-weight: 600;
-  padding: 0.25rem 0;
-}
-
 .japlan-card {
-  margin-top: 0.5rem;
+  margin-top: 0.25rem;
 }
 
 .japlan-kind {
@@ -2113,4 +2134,36 @@ button {
 
 .japlan-note {
   color: var(--muted);
+}
+
+/* A day changed by swiping or ‹ ›: slides in from the side it came from. */
+.japlan.slide-next .japlan-band,
+.japlan.slide-next .japlan-grid {
+  animation: japlan-from-right 0.2s ease-out;
+}
+
+.japlan.slide-prev .japlan-band,
+.japlan.slide-prev .japlan-grid {
+  animation: japlan-from-left 0.2s ease-out;
+}
+
+@keyframes japlan-from-right {
+  from {
+    opacity: 0.3;
+    transform: translateX(2.5rem);
+  }
+}
+
+@keyframes japlan-from-left {
+  from {
+    opacity: 0.3;
+    transform: translateX(-2.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .japlan .japlan-band,
+  .japlan .japlan-grid {
+    animation: none !important;
+  }
 }
