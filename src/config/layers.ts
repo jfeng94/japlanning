@@ -38,6 +38,8 @@ const FOOD_KINDS: Record<string, string[]> = {
   Italian: ["Italian"],
   // New York (2026-11-18): Szechuan Mountain House.
   Chinese: ["Sichuan"],
+  // Kyoto (2026-12-01): Oryori Mashita, a reservation on Jerry's trip.
+  Kaiseki: ["Kaiseki"],
 };
 
 export const layers: LayerConfig[] = [
