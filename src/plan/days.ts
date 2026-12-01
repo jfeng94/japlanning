@@ -10,7 +10,7 @@
  */
 import { airlines, airports, zoneLabel } from "../config/airports.ts";
 import type { Flight, Plan, Stay } from "./parse.ts";
-import { addDays, minutesOf, timeOf, type LocalTime } from "./time.ts";
+import { addDays, dayLabel, minutesOf, timeOf, type LocalTime } from "./time.ts";
 
 export type EventKind = "departure" | "arrival" | "plan" | "check-in" | "check-out";
 
@@ -23,7 +23,7 @@ export interface PlanEvent {
   /** The block's end on the grid, HH:MM on the same date (at most "24:00"). */
   end: string;
   title: string;
-  /** A short second line: "lands NRT", "9 people". */
+  /** A short second line: a flight's other end ("lands Sun 19:55 Japan time"), "9 people". */
   detail?: string;
   placeId?: string;
   flight?: Flight;
@@ -72,7 +72,8 @@ export function buildItinerary({ flights, plans, stays, placeName }: ItineraryIn
       when: f.departs,
       end: endAfter(f.departs.time, BLOCK.flight),
       title: `${f.flight} to ${toCity}`,
-      detail: `departs ${f.from}`,
+      // Each end names the other (Jerry, 2026-12-01), so the departure day says when it lands.
+      detail: `lands ${otherEnd(f.arrives)}`,
       flight: f,
     });
     events.push({
@@ -81,7 +82,7 @@ export function buildItinerary({ flights, plans, stays, placeName }: ItineraryIn
       when: f.arrives,
       end: endAfter(f.arrives.time, BLOCK.flight),
       title: `${f.flight} from ${fromCity}`,
-      detail: `lands ${f.to}`,
+      detail: `left ${otherEnd(f.departs)}`,
       flight: f,
     });
   }
@@ -158,6 +159,11 @@ export function elsewhereLabel(e: PlanEvent): string {
 export function flightName(f: Flight): string {
   const airline = f.airline ?? airlines[f.flight.slice(0, 2)];
   return airline ? `${airline} ${f.flight}` : f.flight;
+}
+
+/** "Sun 19:55 Japan time": the weekday, the time and the zone of a flight's other end. */
+function otherEnd(t: LocalTime): string {
+  return `${dayLabel(t.date).split(",")[0]} ${t.time} ${zoneLabel(t.zone)}`;
 }
 
 function endAfter(time: string, minutes: number): string {

@@ -9,7 +9,8 @@ hour, so a block's three lines fit; the date and band stay pinned
 above the grid, which opens scrolled to the day's first event.
 
 After Jerry's first look (2026-12-01):
-- **× closes Japlan**, like the filter pages' strip, instead of "Done".
+- **× closes Japlan**, like the filter pages' strip, instead of "Done";
+  Settings and Diagnostics followed, so every sheet closes with an ×.
 - **On an event's card, that button is Back** (‹ before the title),
   returning to the day; the card's own back link went.
 - **Swipe left for the next day, right for the previous**, with a short
@@ -22,6 +23,10 @@ After Jerry's first look (2026-12-01):
   pinned above it. On today, a "Now" line falls between past rows
   (dimmed) and the rest. The choice is remembered on the device
   (`localStorage`, `japlan-view`); swipes and ‹ › work the same.
+- **Each end of a flight names the other** (Jerry, the same day), as
+  its second line: the takeoff "lands Sun 19:55 Japan time", the landing
+  "left Sat 15:35 San Francisco time". Still two events, one on each
+  day, each in its own local time.
 
 ## Decided with Jerry (2026-12-01)
 

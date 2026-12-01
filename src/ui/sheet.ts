@@ -1,7 +1,9 @@
 /**
  * A slide-up panel over the page. Plain fixed elements with a class
  * toggle rather than <dialog>, whose focus trapping and scroll locking
- * misbehave in iOS WebKit. Only one sheet is open at a time.
+ * misbehave in iOS WebKit. Only one sheet is open at a time. Its head
+ * closes with an ×, like the filter pages' strip (Jerry, 2026-12-01;
+ * "Done" until then).
  */
 export interface Sheet {
   body: HTMLElement;
@@ -15,11 +17,6 @@ export interface Sheet {
   setBack(onBack?: () => void, label?: string): void;
 }
 
-export interface SheetOptions {
-  /** An × to close, as on the filter pages' strip, instead of "Done" (Japlan, Jerry 2026-12-01). */
-  closeIcon?: boolean;
-}
-
 const CLOSE_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const BACK_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -30,7 +27,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") for (const s of openSheets) s.close();
 });
 
-export function createSheet(root: HTMLElement, title: string, onOpen?: () => void, options: SheetOptions = {}): Sheet {
+export function createSheet(root: HTMLElement, title: string, onOpen?: () => void): Sheet {
   const backdrop = document.createElement("div");
   backdrop.className = "sheet-backdrop";
 
@@ -41,7 +38,7 @@ export function createSheet(root: HTMLElement, title: string, onOpen?: () => voi
   aside.innerHTML = `
     <div class="sheet-head">
       <h2></h2>
-      <button type="button" class="sheet-close">Done</button>
+      <button type="button" class="sheet-close"></button>
     </div>
     <div class="sheet-body"></div>
   `;
@@ -53,16 +50,13 @@ export function createSheet(root: HTMLElement, title: string, onOpen?: () => voi
   let isOpen = false;
   let onBack: (() => void) | undefined;
   const head = aside.querySelector<HTMLElement>(".sheet-head")!;
+  const closeLabel = `Close ${title}`;
   const drawClose = () => {
-    closeButton.classList.toggle("is-icon", options.closeIcon === true || onBack !== undefined);
     // Back sits before the title, where back is everywhere else in the app.
     head.classList.toggle("is-back", onBack !== undefined);
-    if (onBack) closeButton.innerHTML = BACK_ICON;
-    else if (options.closeIcon) closeButton.innerHTML = CLOSE_ICON;
-    else closeButton.textContent = "Done";
+    closeButton.innerHTML = onBack ? BACK_ICON : CLOSE_ICON;
   };
-  const closeLabel = `Close ${title}`;
-  closeButton.setAttribute("aria-label", options.closeIcon ? closeLabel : "Done");
+  closeButton.setAttribute("aria-label", closeLabel);
   drawClose();
 
   const sheet: Sheet = {
@@ -87,7 +81,7 @@ export function createSheet(root: HTMLElement, title: string, onOpen?: () => voi
     },
     setBack(handler, label) {
       onBack = handler;
-      closeButton.setAttribute("aria-label", handler ? (label ?? "Back") : options.closeIcon ? closeLabel : "Done");
+      closeButton.setAttribute("aria-label", handler ? (label ?? "Back") : closeLabel);
       drawClose();
     },
   };

@@ -105,15 +105,17 @@ describe("the itinerary (docs/proposals/m8b-day-timetable.md)", () => {
     expect(it_.days).toHaveLength(12);
   });
 
-  it("Sat Dec 12: San Francisco time, the departure", () => {
+  it("Sat Dec 12: San Francisco time, the departure, saying when it lands", () => {
     expect(day("2026-12-12").zone).toBe("America/Los_Angeles");
     expect(grid("2026-12-12")).toEqual(["15:35 ZG025 to Tokyo Narita"]);
+    expect(day("2026-12-12").grid[0]!.detail).toBe("lands Sun 19:55 Japan time");
   });
 
   it("Sun Dec 13: Japan time, check-in and the landing; the night at BOOK HOTEL", () => {
     expect(day("2026-12-13").zone).toBe("Asia/Tokyo");
     expect(day("2026-12-13").stay?.placeId).toBe("lodging:3");
     expect(grid("2026-12-13")).toEqual(["15:00 Check in · BOOK HOTEL · Jimbocho", "19:55 ZG025 from San Francisco"]);
+    expect(day("2026-12-13").grid[1]!.detail).toBe("left Sat 15:35 San Francisco time");
   });
 
   it("Fri Dec 18: both Kishin seatings and dinner at Mashita, in Kyoto", () => {
@@ -132,6 +134,7 @@ describe("the itinerary (docs/proposals/m8b-day-timetable.md)", () => {
     expect(d.stay).toBeUndefined();
     expect(grid("2026-12-23")).toEqual(["11:00 Check out · lyf · Ginza", "21:25 ZG026 to San Francisco"]);
     expect(d.elsewhere.map(elsewhereLabel)).toEqual(["ZG026 from Tokyo Narita · 13:35 San Francisco time"]);
+    expect(d.grid[1]!.detail).toBe("lands Wed 13:35 San Francisco time");
   });
 
   it("a quiet day keeps its night's hotel and nothing else", () => {
