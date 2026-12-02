@@ -21,9 +21,11 @@ export interface DetailHandlers {
   timeZone: string;
   /** Ease the map back to this place (after panning away). */
   onShowOnMap: () => void;
-  /** Your check-ins here, newest first, as "Fri, Dec 18 · 07:41" and the note's first line. */
-  checkins?: { id: string; when: string; note?: string }[];
+  /** Your check-ins here, newest first, as "Fri, Dec 18 · 07:41", the note's first line and the photos' ids. */
+  checkins?: { id: string; when: string; note?: string; photos?: string[] }[];
   onOpenCheckin?: (id: string) => void;
+  /** A photo's thumbnail as a URL an <img> can show. */
+  thumbUrl?: (photoId: string) => Promise<string | undefined>;
 }
 
 const FLAG_TEXT = { approximate: "approximate", unverified: "unverified", unknown: "" } as const;
@@ -131,6 +133,27 @@ export function renderDetail(body: HTMLElement, place: Place, layer: LayerConfig
         n.className = "detail-checkin-note";
         n.textContent = c.note;
         b.append(n);
+      }
+      if (c.photos && c.photos.length > 0 && h.thumbUrl) {
+        // A strip of the first few, filled in as they load; the sheet has them all.
+        const strip = document.createElement("span");
+        strip.className = "detail-checkin-photos";
+        for (const photoId of c.photos.slice(0, 4)) {
+          const img = document.createElement("img");
+          img.alt = "";
+          img.draggable = false;
+          void h.thumbUrl(photoId).then((u) => {
+            if (u && token === renderToken) img.src = u;
+          });
+          strip.append(img);
+        }
+        if (c.photos.length > 4) {
+          const more = document.createElement("span");
+          more.className = "detail-checkin-more";
+          more.textContent = `+${c.photos.length - 4}`;
+          strip.append(more);
+        }
+        b.append(strip);
       }
       b.addEventListener("click", () => h.onOpenCheckin?.(c.id));
       li.append(b);

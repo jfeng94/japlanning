@@ -25,6 +25,10 @@ export interface CheckinView {
   /** Known places near its spot to link it to, nearest first; only while it has none. */
   nearby: { place: Place; m: number }[];
   locating?: Locating;
+  /** Its photos' ids, in the order they were added. */
+  photos: string[];
+  /** Photos still being shrunk and saved. */
+  adding: number;
 }
 
 export interface CheckinSheetHandlers {
@@ -38,6 +42,11 @@ export interface CheckinSheetHandlers {
   onDelete(id: string): void;
   onPlaceCard(placeId: string): void;
   onShowOnMap(id: string): void;
+  /** A photo's thumbnail as a URL an <img> can show. */
+  thumbUrl(photoId: string): Promise<string | undefined>;
+  /** Photos taken with the Camera button or picked with Photos. */
+  onAddPhotos(id: string, files: File[], source: "camera" | "library"): void;
+  onOpenPhoto(id: string, photoId: string): void;
 }
 
 export interface CheckinSheet {
@@ -72,7 +81,34 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
   noteInput.setAttribute("aria-label", "Note");
   const actions = el("div", "checkin-actions");
   const del = button("checkin-delete", "Delete check-in", () => onDeleteTap());
-  root.append(where, whenRow, noteInput, actions, del);
+
+  // Photos: iOS's own camera screen, or its photo picker (several at once). Each button is a label wrapping
+  // a hidden file input, the dependable way to open the picker from a tap on iOS.
+  const photos = el("div", "checkin-photos");
+  const thumbs = el("div", "checkin-thumbs");
+  const photoButtons = el("div", "checkin-photo-buttons");
+  const picker = (label: string, source: "camera" | "library") => {
+    const wrap = el("label", "chip checkin-photo-button");
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    if (source === "camera") input.setAttribute("capture", "environment");
+    else input.multiple = true;
+    // Not display:none: a label opens a hidden file input on iOS only while it is still in the layout.
+    input.className = "file-input";
+    input.addEventListener("change", () => {
+      const files = [...(input.files ?? [])];
+      input.value = ""; // the same photo can be picked again
+      if (id !== undefined && files.length > 0) h.onAddPhotos(id, files, source);
+    });
+    wrap.append(input, label);
+    return wrap;
+  };
+  photoButtons.append(picker("Camera", "camera"), picker("Photos", "library"));
+  photos.append(thumbs, photoButtons);
+  root.append(where, whenRow, noteInput, photos, actions, del);
+  /** The photos the thumbnails were drawn for, so a note's save doesn't redraw them. */
+  let thumbsKey = "";
 
   let id: string | undefined;
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
@@ -129,6 +165,7 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
     whenInput.setAttribute("aria-label", `When: ${dayLabel(local.date)}, ${local.time}`);
     zone.textContent = zoneLabel(r.zone);
     if (document.activeElement !== noteInput && noteTimer === undefined && noteInput.value !== (r.note ?? "")) noteInput.value = r.note ?? "";
+    drawThumbs(v);
 
     actions.replaceChildren();
     if (v.place) {
@@ -136,6 +173,26 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
       actions.append(button("checkin-action", "Place card", () => h.onPlaceCard(placeId)));
     }
     if (v.place || r.spot) actions.append(button("checkin-action", "Show on map", () => h.onShowOnMap(r.id)));
+  }
+
+  function drawThumbs(v: CheckinView): void {
+    const key = `${v.record.id}|${v.photos.join(",")}|${v.adding}`;
+    if (key === thumbsKey) return;
+    thumbsKey = key;
+    thumbs.replaceChildren();
+    v.photos.forEach((photoId, i) => {
+      const b = button("checkin-thumb", "", () => h.onOpenPhoto(v.record.id, photoId));
+      b.setAttribute("aria-label", `Photo ${i + 1} of ${v.photos.length}`);
+      const img = el("img");
+      img.alt = "";
+      img.draggable = false;
+      b.append(img);
+      void h.thumbUrl(photoId).then((u) => {
+        if (u) img.src = u;
+      });
+      thumbs.append(b);
+    });
+    for (let i = 0; i < v.adding; i++) thumbs.append(el("span", "checkin-thumb is-adding", "Adding…"));
   }
 
   function drawWhere(v: CheckinView): void {
@@ -185,6 +242,7 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
       flush();
       disarm();
       id = next;
+      thumbsKey = "";
       noteInput.value = h.view(next)?.record.note ?? "";
       refresh();
     },

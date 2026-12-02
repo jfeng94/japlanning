@@ -28,6 +28,23 @@ recover from the white screen (gotcha 15) lost his bookmarks.
   (2026-12-02), not packed into one big file: see "Surviving a wipe".
 - **Visited stays a chat edit.** Check-ins stay private; "we went to X"
   in a session fills the public column, as now (2026-12-02).
+- **Two photo buttons** (Jerry, 2026-12-02, after asking whether the
+  camera can open in the app):
+  - **Camera** opens iOS's own camera screen over the app (a file input
+    with `capture`). It has fewer features than the Camera app (no
+    Portrait or other modes, no Live Photos), and its photo goes only
+    into the app, not the camera roll, with no location of its own: the
+    app records the phone's position instead.
+  - **Photos** picks one or several from the library, for shots taken in
+    the Camera app with all its features; those are in iCloud Photos
+    already. The app reads a picked photo's own GPS tag when iOS leaves
+    it in.
+  - A camera the app draws itself (`getUserMedia`) was ruled out: its
+    photos are video frames (no flash, Night mode or still-photo
+    processing), and iOS may keep asking a Home Screen app for camera
+    permission.
+  - **Save to Photos** on each photo, through the share sheet, for a
+    camera snap worth keeping before the next backup.
 - **Built so a sync service can follow.** Everything the app records
   goes through one small storage layer, so a later hosted backend
   (Supabase or Cloudflare, with sign-in) plugs in behind it, and the
@@ -154,6 +171,22 @@ Each step deploys on its own:
    - Japlan's check-ins are orange (the flag's colour, `--checkin`);
      tapping one opens its sheet, whose Back returns to the day.
 3. Photos: picking, shrinking, thumbnails, the full-screen view.
+   **Done 2026-12-02:**
+   - **Storage.** Each photo is a journal record (its check-in, source,
+     size, spot), with its three copies in `japlanning-photos`
+     (`src/journal/photos.ts`). The copies are full size, about 1600 px,
+     and about 400 px.
+   - **Adding** goes one photo at a time, to keep memory down.
+   - **Location.** `src/journal/exif.ts` reads a picked photo's GPS tag.
+     A camera photo takes a fix under two minutes old, or asks for one,
+     and a check-in still without a spot takes its first photo's.
+   - **The viewer** (`src/ui/photo-viewer.ts`) swipes between photos,
+     closes on a pull down, saves through the share sheet, and deletes
+     with two taps.
+   - **Deleting a check-in** deletes its photos.
+   - **Where they show.** The card's check-in rows show up to four
+     thumbnails, and Japlan's list says "3 photos" when there's no note.
+     Diagnostics counts the photos in "Stored by this app".
 4. Backup and restore, and the last-backup line.
 
 About two to three days in all, aiming to be done well before Dec 12.

@@ -8,6 +8,9 @@ import { createIdbJournalStorage, createJournal, type CheckinRecord, type Spot }
 import { checkinTitle, FRESH_FIX_MS, newCheckinId, noteLine, phoneZone, placesNear, regionAt } from "../journal/checkins.ts";
 import { createCheckinFlags } from "../map/checkin-flags.ts";
 import { mountCheckinSheet, type CheckinView, type Locating } from "./checkin-sheet.ts";
+import { createIdbPhotoBlobs, photoFileName, preparePhoto } from "../journal/photos.ts";
+import { readExifGps } from "../journal/exif.ts";
+import { mountPhotoViewer } from "./photo-viewer.ts";
 import { dayLabel, localAt } from "../plan/time.ts";
 import { loadAreaShapes, nearestChip, shapesBounds, type AreaShapes } from "../data/area-shapes.ts";
 import {
@@ -247,7 +250,9 @@ export function mountApp(root: HTMLElement): AppHandle {
       checkins: withCheckins
         ? journal.list("checkin").map((r) => {
             const place = r.placeId ? byId.get(r.placeId) : undefined;
-            return { id: r.id, when: localAt(r.at, r.zone), title: titleOf(r, place), detail: noteLine(r.note), placeId: place?.id };
+            const n = photosOf(r.id).length;
+            const detail = noteLine(r.note) ?? (n > 0 ? `${n} photo${n === 1 ? "" : "s"}` : undefined);
+            return { id: r.id, when: localAt(r.at, r.zone), title: titleOf(r, place), detail, placeId: place?.id };
           })
         : [],
       placeName: (id) => {
@@ -281,9 +286,16 @@ export function mountApp(root: HTMLElement): AppHandle {
     },
     onLocate: (id) => locateCheckin(id, true),
     onDelete(id) {
+      for (const photoId of photosOf(id)) deletePhoto(photoId);
       journal.remove("checkin", id);
       checkinSheet.close();
       showToast("Check-in deleted");
+    },
+    thumbUrl,
+    onAddPhotos: (id, files, source) => void addPhotos(id, files, source),
+    onOpenPhoto: (id, photoId) => {
+      const ids = photosOf(id);
+      photoViewer.open(ids, Math.max(0, ids.indexOf(photoId)));
     },
     onPlaceCard(placeId) {
       checkinSheet.close();
@@ -312,6 +324,114 @@ export function mountApp(root: HTMLElement): AppHandle {
       } else go();
     },
   });
+
+  // ---- check-in photos (step 3): three copies each in their own database, the record in the journal ----
+  const photoBlobs = createIdbPhotoBlobs();
+  /** Thumbnail URLs made so far, kept for the session (a few dozen KB each). */
+  const thumbUrls = new Map<string, Promise<string | undefined>>();
+  /** Photos being shrunk and saved, by check-in. */
+  const adding = new Map<string, number>();
+  const photoViewer = mountPhotoViewer(root, {
+    load: (id, variant) => photoBlobs.get(id, variant),
+    fileName(id) {
+      const p = journal.get("photo", id);
+      const c = p && journal.get("checkin", p.checkinId);
+      return c ? photoFileName(id, c.at, c.zone, p.type) : `japlan-${id}.jpg`;
+    },
+    onDelete(id) {
+      deletePhoto(id);
+      showToast("Photo deleted");
+    },
+  });
+
+  /** A check-in's live photos' ids, in the order they were added. */
+  function photosOf(checkinId: string): string[] {
+    return journal
+      .list("photo")
+      .filter((p) => p.checkinId === checkinId)
+      .sort((a, b) => a.addedAt - b.addedAt || a.id.localeCompare(b.id))
+      .map((p) => p.id);
+  }
+
+  function thumbUrl(photoId: string): Promise<string | undefined> {
+    let u = thumbUrls.get(photoId);
+    if (!u) {
+      u = photoBlobs.get(photoId, "thumb").then(
+        (b) => (b ? URL.createObjectURL(b) : undefined),
+        () => undefined,
+      );
+      thumbUrls.set(photoId, u);
+    }
+    return u;
+  }
+
+  function deletePhoto(photoId: string): void {
+    journal.remove("photo", photoId);
+    void photoBlobs.remove(photoId).catch((e: unknown) => console.warn("photo delete failed", e));
+    void thumbUrls.get(photoId)?.then((u) => u && URL.revokeObjectURL(u));
+    thumbUrls.delete(photoId);
+  }
+
+  /**
+   * Shrink and keep each photo, one at a time (a 12-megapixel decode is
+   * about 50 MB of memory). A camera photo takes the phone's position; a
+   * picked one its own GPS tag, if iOS left it in.
+   */
+  async function addPhotos(checkinId: string, files: File[], source: "camera" | "library"): Promise<void> {
+    adding.set(checkinId, (adding.get(checkinId) ?? 0) + files.length);
+    checkinPanel.refresh();
+    void navigator.storage?.persist?.().catch(() => undefined);
+    let failed = 0;
+    for (const file of files) {
+      try {
+        const prepared = await preparePhoto(file);
+        const gps = source === "library" ? await readExifGps(file) : undefined;
+        const id = newCheckinId();
+        await photoBlobs.put(id, "full", prepared.full);
+        await photoBlobs.put(id, "display", prepared.display);
+        await photoBlobs.put(id, "thumb", prepared.thumb);
+        journal.put({
+          kind: "photo",
+          id,
+          checkinId,
+          addedAt: Date.now(),
+          source,
+          width: prepared.width,
+          height: prepared.height,
+          type: prepared.full.type || "image/jpeg",
+          bytes: prepared.full.size + prepared.display.size + prepared.thumb.size,
+          ...(gps ? { spot: { lat: gps.lat, lng: gps.lng, accuracy: Math.round(gps.accuracy ?? 20) } } : {}),
+        });
+        if (source === "camera") spotForPhoto(id);
+      } catch (e) {
+        console.warn("photo failed", e);
+        failed++;
+      } finally {
+        adding.set(checkinId, (adding.get(checkinId) ?? 1) - 1);
+        checkinPanel.refresh();
+      }
+    }
+    if (failed > 0) showToast(failed === 1 ? "Couldn't add a photo" : `Couldn't add ${failed} photos`, 3000);
+  }
+
+  /** Where a camera photo was taken: the phone's position now (a fix under two minutes old, else a new one). */
+  function spotForPhoto(photoId: string): void {
+    const apply = (p: Spot) => {
+      const spot = { lat: p.lat, lng: p.lng, accuracy: Math.round(p.accuracy) };
+      const photo = journal.patch("photo", photoId, { spot });
+      // A check-in still without a spot (no fix at the time) takes its first photo's.
+      const c = photo && journal.get("checkin", photo.checkinId);
+      if (c && !c.placeId && !c.spot) setSpot(c.id, spot);
+    };
+    const fresh = position && Date.now() - position.at < 2 * 60_000 ? position : undefined;
+    if (fresh) return apply(fresh);
+    if (!settings().location || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (p) => apply({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
+      () => undefined,
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+    );
+  }
 
   /**
    * The header's flag: with a place's card open, check in there; otherwise
@@ -388,12 +508,7 @@ export function mountApp(root: HTMLElement): AppHandle {
 
   /** Change some of a check-in's fields; one set to undefined is dropped. */
   function updateCheckin(id: string, patch: Partial<Omit<CheckinRecord, "kind" | "id" | "changedAt" | "deleted">>): void {
-    const r = journal.get("checkin", id);
-    if (!r) return;
-    const next: Record<string, unknown> = { ...r, ...patch };
-    delete next["changedAt"];
-    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
-    journal.put(next as Omit<CheckinRecord, "changedAt">);
+    journal.patch("checkin", id, patch);
   }
 
   /** The area at a check-in's spot, as Here names it ("Gion"). */
@@ -418,18 +533,20 @@ export function mountApp(root: HTMLElement): AppHandle {
       ...(!r.placeId && r.spot ? { area: areaOfSpot(r.spot), nearby: placesNear(r.spot, places) } : { nearby: [] }),
       ...(region ? { regionLabel: region.label } : {}),
       ...(locating.has(id) ? { locating: locating.get(id) } : {}),
+      photos: photosOf(id),
+      adding: adding.get(id) ?? 0,
     };
   }
 
   /** A place's check-ins for its card, newest first. */
-  function checkinsAt(placeId: string): { id: string; when: string; note?: string }[] {
+  function checkinsAt(placeId: string): { id: string; when: string; note?: string; photos?: string[] }[] {
     return journal
       .list("checkin")
       .filter((r) => r.placeId === placeId)
       .sort((a, b) => b.at - a.at)
       .map((r) => {
         const t = localAt(r.at, r.zone);
-        return { id: r.id, when: `${dayLabel(t.date)} · ${t.time}`, ...(r.note ? { note: noteLine(r.note, 90) } : {}) };
+        return { id: r.id, when: `${dayLabel(t.date)} · ${t.time}`, ...(r.note ? { note: noteLine(r.note, 90) } : {}), photos: photosOf(r.id) };
       });
   }
 
@@ -446,7 +563,10 @@ export function mountApp(root: HTMLElement): AppHandle {
 
   const diagnostics = mountDiagnostics(diagSheet.body, () => void reload(), async () => {
     const u = await appUsage(basemaps, regions);
-    return [{ label: "Stored by this app", value: `${formatMb(u.maps + u.shell)}: maps ${formatMb(u.maps)}${u.regions.length ? ` (${u.regions.join(", ")})` : ""}, app ${formatMb(u.shell)}`, ok: null }];
+    // Photos (check-ins, step 3): their records say how big their copies are.
+    const photos = journal.list("photo").reduce((sum, p) => sum + p.bytes, 0);
+    const photoPart = photos > 0 ? `, photos ${formatMb(photos)}` : "";
+    return [{ label: "Stored by this app", value: `${formatMb(u.maps + u.shell + photos)}: maps ${formatMb(u.maps)}${u.regions.length ? ` (${u.regions.join(", ")})` : ""}, app ${formatMb(u.shell)}${photoPart}`, ok: null }];
   });
 
   const header = mountHeader(root, regions, {
@@ -1308,6 +1428,7 @@ export function mountApp(root: HTMLElement): AppHandle {
         onShowOnMap: () => present(selected),
         checkins: checkinsAt(selected.id),
         onOpenCheckin: (id) => openCheckin(id),
+        thumbUrl,
       });
       renderDetailStrip(detailStrip, selected, {
         isBookmarked: (id) => bookmarks.has(id),
@@ -1556,7 +1677,7 @@ export function mountApp(root: HTMLElement): AppHandle {
 
   bookmarks.subscribe(render);
   journal.subscribe((kinds) => {
-    if (!kinds.has("checkin")) return;
+    if (!kinds.has("checkin") && !kinds.has("photo")) return;
     checkinsVersion++;
     if (checkinSheet.isOpen()) checkinPanel.refresh();
     refreshJaplan();

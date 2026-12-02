@@ -67,6 +67,19 @@ describe("journal", () => {
     expect(j.list("bookmark").map((r) => r.id).sort()).toEqual(["a", "b"]);
   });
 
+  it("patches some fields of a live record, dropping the ones set to undefined", async () => {
+    const c = clock(10);
+    const j = createJournal(createMemoryJournalStorage(), c.now);
+    await j.ready;
+    j.put({ kind: "checkin", id: "k", at: 1, createdAt: 1, zone: "Asia/Tokyo", placeId: "drinks:7", note: "hi" });
+    const next = j.patch("checkin", "k", { placeId: undefined, note: "edited" })!;
+    expect(next).toEqual({ kind: "checkin", id: "k", at: 1, createdAt: 1, zone: "Asia/Tokyo", note: "edited", changedAt: 11 });
+    expect("placeId" in next).toBe(false);
+    j.remove("checkin", "k");
+    expect(j.patch("checkin", "k", { note: "too late" })).toBeUndefined();
+    expect(j.patch("checkin", "never", { note: "x" })).toBeUndefined();
+  });
+
   it("merges a backup record by record, the later change winning", async () => {
     const c = clock(100);
     const j = createJournal(createMemoryJournalStorage(), c.now);

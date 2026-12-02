@@ -48,7 +48,31 @@ export interface CheckinRecord extends Base {
   createdAt: number;
 }
 
-export type JournalRecord = BookmarkRecord | CheckinRecord;
+/**
+ * A photo on a check-in. The record holds what it is; the image itself
+ * (full size as iOS handed it over, a copy to show, a thumbnail) is in its
+ * own database (src/journal/photos.ts), since loading every record at
+ * launch must not read megabytes.
+ */
+export interface PhotoRecord extends Base {
+  kind: "photo";
+  checkinId: string;
+  /** Epoch ms when it was added; the check-in's photos go in this order. */
+  addedAt: number;
+  /** Taken with the camera from the app, or picked from the library. */
+  source: "camera" | "library";
+  /** Where it was taken: the phone's position for a camera photo, the photo's own GPS tag for a picked one. */
+  spot?: Spot;
+  /** The full image's size in px, the way up it's shown. */
+  width: number;
+  height: number;
+  /** The full image's type ("image/jpeg"). */
+  type: string;
+  /** All three copies together, for Settings' count of what the app holds. */
+  bytes: number;
+}
+
+export type JournalRecord = BookmarkRecord | CheckinRecord | PhotoRecord;
 export type RecordKind = JournalRecord["kind"];
 export type RecordOf<K extends RecordKind> = Extract<JournalRecord, { kind: K }>;
 /** A record as a caller writes it, of any kind; the journal stamps `changedAt`. */
@@ -65,6 +89,16 @@ const VALID: Record<RecordKind, (r: Record<string, unknown>) => boolean> = {
     (r.placeId === undefined || typeof r.placeId === "string") &&
     (r.note === undefined || typeof r.note === "string") &&
     (r.spot === undefined || isSpot(r.spot)),
+  photo: (r) =>
+    typeof r.checkinId === "string" &&
+    r.checkinId !== "" &&
+    isFiniteNumber(r.addedAt) &&
+    (r.source === "camera" || r.source === "library") &&
+    (r.spot === undefined || isSpot(r.spot)) &&
+    isFiniteNumber(r.width) &&
+    isFiniteNumber(r.height) &&
+    typeof r.type === "string" &&
+    isFiniteNumber(r.bytes),
 };
 
 function isFiniteNumber(x: unknown): x is number {
@@ -120,6 +154,12 @@ export interface Journal {
   get<K extends RecordKind>(kind: K, id: string): RecordOf<K> | undefined;
   /** Add or replace a record, stamped now. */
   put<D extends Draft>(draft: D): RecordOf<D["kind"]>;
+  /**
+   * Change some fields of a live record, stamped now; a field set to
+   * undefined is dropped. Returns the new record, or undefined if there's
+   * no live record to change.
+   */
+  patch<K extends RecordKind>(kind: K, id: string, fields: Partial<Omit<RecordOf<K>, "kind" | "id" | "changedAt" | "deleted">>): RecordOf<K> | undefined;
   /** Remove a record, leaving a tombstone. Nothing happens if it isn't there. */
   remove(kind: RecordKind, id: string): void;
   /** Take in records from elsewhere (a backup): each replaces ours if it changed later. Returns how many did. */
@@ -188,6 +228,14 @@ export function createJournal(storage: JournalStorage, now: () => number = Date.
       write(record);
       notify(new Set([draft.kind]));
       return record;
+    },
+    patch(kind, id, fields) {
+      const current = live(records.get(recordKey({ kind, id })));
+      if (!current) return undefined;
+      const next: Record<string, unknown> = { ...current, ...fields };
+      delete next["changedAt"];
+      for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+      return this.put(next as unknown as Draft) as RecordOf<typeof kind>;
     },
     remove(kind, id) {
       const key = recordKey({ kind, id });
