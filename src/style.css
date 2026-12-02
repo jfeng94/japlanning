@@ -1918,11 +1918,23 @@ button {
   border-bottom: 1px solid var(--rule);
 }
 
+/* The footer under the scroll (2026-12-03): the date and its tools, above the phone's home bar. */
+.japlan-foot {
+  flex: none;
+  padding: 0.4rem 1rem max(0.5rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: var(--bg-raised);
+}
+
+/* The footer holds the safe area now, so the body needs only its own gap. */
+.japlan-sheet .sheet-body {
+  padding-bottom: 1rem;
+}
+
 .japlan-nav {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.6rem 0 0.2rem;
 }
 
 .japlan-step {
@@ -1961,7 +1973,7 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  padding: 0.4rem 0 0.6rem;
+  padding: 0.6rem 0;
 }
 
 .japlan-band:empty {

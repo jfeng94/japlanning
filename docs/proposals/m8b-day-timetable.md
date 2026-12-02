@@ -23,6 +23,11 @@ After Jerry's first look (2026-12-01):
   pinned above it. On today, a "Now" line falls between past rows
   (dimmed) and the rest. The choice is remembered on the device
   (`localStorage`, `japlan-view`); swipes and ‹ › work the same.
+- **The date and its tools moved to a footer** (Jerry, 2026-12-03):
+  ‹ the date ›, Today, the check-ins toggle and the view toggle sit under
+  the scroll, in thumb's reach, like the main panel's footer; the band
+  (the night's hotel, other time zones) stays pinned at the top. The
+  footer hides while an event's card is open, which has Back.
 - **Each end of a flight names the other** (Jerry, the same day), as
   its second line: the takeoff "lands Sun 19:55 Japan time", the landing
   "left Sat 15:35 San Francisco time". Still two events, one on each

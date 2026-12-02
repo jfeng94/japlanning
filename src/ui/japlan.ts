@@ -90,6 +90,12 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
   const root = document.createElement("div");
   root.className = "japlan";
   body.append(root);
+  // The date and its tools sit in a footer under the scroll, in thumb's reach (Jerry, 2026-12-03), outside the
+  // body so they stay put while the hours scroll; hidden while an event's card is open, which has Back.
+  const foot = document.createElement("div");
+  foot.className = "japlan-foot";
+  foot.hidden = true;
+  body.parentElement?.append(foot);
 
   /** The day on show, kept across opens so the sheet comes back where it was. */
   let date: string | undefined;
@@ -151,6 +157,8 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
   function render(): void {
     const src = source();
     root.replaceChildren();
+    foot.replaceChildren();
+    foot.hidden = true;
     if (!src || src.itinerary.days.length === 0) {
       h.setBack(undefined);
       root.append(note(src ? "No plans yet. Flights, reservations, hotel stays and your check-ins show here." : "Loading…"));
@@ -219,10 +227,15 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
     for (const e of day.elsewhere) band.append(chip(`japlan-chip is-${e.kind}`, elsewhereLabel(e), () => tap(e)));
     if (!day.stay && day.elsewhere.length === 0 && day.grid.length === 0) band.append(el("span", "japlan-quiet", "Nothing planned"));
 
-    // The date and the band stay pinned above the grid as it scrolls.
-    const top = el("div", "japlan-top");
-    top.append(nav, band);
-    root.append(top, view === "list" ? list(day) : grid(day));
+    // The date and its tools in the footer; the band stays pinned above the grid as it scrolls.
+    foot.append(nav);
+    foot.hidden = false;
+    if (band.childElementCount > 0) {
+      const top = el("div", "japlan-top");
+      top.append(band);
+      root.append(top);
+    }
+    root.append(view === "list" ? list(day) : grid(day));
   }
 
   /** The day's timed events as one row each, in order; on today, a marker where now falls. */
@@ -290,14 +303,15 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
       return;
     }
     const g = root.querySelector<HTMLElement>(".japlan-grid");
+    // The band pinned above the grid, when the day has one.
     const top = root.querySelector<HTMLElement>(".japlan-top");
-    if (!g || !top) return;
+    if (!g) return;
     const day = date ? source()?.itinerary.byDate.get(date) : undefined;
     const first = day?.grid[0] ? (minutesOf(day.grid[0].when.time) ?? 480) : 480;
     body.scrollTop = 0;
     // Where the grid starts in the scrolled content, measured rather than assumed (the band's height varies).
     const gridTop = g.getBoundingClientRect().top - body.getBoundingClientRect().top;
-    const below = top.getBoundingClientRect().bottom - body.getBoundingClientRect().top;
+    const below = top ? top.getBoundingClientRect().bottom - body.getBoundingClientRect().top : 0;
     body.scrollTop = Math.max(0, gridTop + ((first - 30) / 60) * HOUR - below);
   }
 
