@@ -1,8 +1,8 @@
 # Check-ins, and keeping what's on the phone
 
-Status: **proposed** (2026-12-01; spontaneous check-ins and the header
-button added the same day). Waiting on Jerry's go and the open points
-at the end.
+Status: **building** (go 2026-12-02). Proposed 2026-12-01; spontaneous
+check-ins and the header button added the same day, and Jerry's answers
+to the open points the next (under "Decided").
 
 ## Why
 
@@ -21,7 +21,13 @@ recover from the white screen (gotcha 15) lost his bookmarks.
   can be spontaneous, tagged with where the phone is (the spot a photo
   was taken), with no place in the data at all.
 - **A Check in button in the header**, with the flag-on-a-mountain icon
-  Jerry found (`src/ui/icons/checkin.webp`).
+  Jerry found (`src/ui/icons/checkin.webp`). With a place's card open it
+  checks in at that place, otherwise where you are (Jerry, 2026-12-02:
+  "let's try check in at that place to start").
+- **Photos at full resolution in the backup, as files of their own**
+  (2026-12-02), not packed into one big file: see "Surviving a wipe".
+- **Visited stays a chat edit.** Check-ins stay private; "we went to X"
+  in a session fills the public column, as now (2026-12-02).
 - **Built so a sync service can follow.** Everything the app records
   goes through one small storage layer, so a later hosted backend
   (Supabase or Cloudflare, with sign-in) plugs in behind it, and the
@@ -78,11 +84,20 @@ what was booked; check-ins show what happened.
   GPS tag would be better still for "where this was taken", but iOS may
   strip it from photos picked in a web page; the build checks on
   Jerry's phone and uses it when it's there.
-- **Photos** are shrunk on the phone before they're stored: about 1600
-  px on the long side as JPEG (about 300 KB, against 3 to 5 MB from the
-  camera), plus a small thumbnail. `createImageBitmap` already turns
-  them the right way up. WebKit can't encode WebP from a canvas, hence
-  JPEG. A trip's worth (say 200 photos) is about 60 MB.
+- **Photos** are kept as iOS hands them over, at full resolution (2 to
+  5 MB each), beside two copies the app makes to show them: about 1600
+  px on the long side (about 300 KB) and a small thumbnail, JPEG since
+  WebKit can't encode WebP from a canvas. `createImageBitmap` turns
+  them the right way up. A trip's worth (say 200 photos) is 0.5 to 1 GB
+  on the phone; Settings shows what the app holds. If space gets tight,
+  a later option is to drop the full-size copies once they're backed up.
+  - **To check on the phone:** whether the picker hands over full size
+    (it converts HEIC to JPEG for a web page, at full size as far as
+    known), and whether it keeps the GPS tag.
+- **Photos are copies.** A web app on iOS can't keep a link to a photo
+  in the Photos library or a file in Files: WebKit has no File System
+  Access API, and a picked file is a copy with no lasting reference.
+  So the app keeps its own copy, and the backup writes copies out.
 - **One `Journal` interface** (`src/journal/store.ts`) holds check-ins,
   photos and the bookmarks. Today its one implementation is the phone's
   IndexedDB; a sync backend would be a second.
@@ -92,13 +107,22 @@ what was booked; check-ins show what happened.
 A web app on iOS can't write files by itself or back up in the
 background, so a backup is a button press:
 
-- **Settings → Back up** makes one file, `japlan-backup-2026-12-18.json`,
-  with every check-in, photo, bookmark and setting, and opens iOS's
-  share sheet: **Save to Files** (iCloud Drive), AirDrop, or Mail. Maps
-  and place data aren't in it; they come back from the site.
-- **Settings → Restore** picks such a file and merges it in: by id,
-  the newer change winning. Restoring twice, or onto a phone that has
-  newer check-ins, never loses anything.
+- **Settings → Back up** opens iOS's share sheet with a set of files;
+  **Save to Files** puts them in a folder (say iCloud Drive → Japlan):
+  - `japlan-backup.json`: every check-in, bookmark and setting, small,
+    naming each photo by its file;
+  - each photo as an ordinary full-size JPEG,
+    `japlan-2026-12-18-0741-a3f9.jpg` (the check-in's local date and
+    time, and a short id), which Files and Photos open like any other.
+  Maps and place data aren't in it; they come back from the site.
+- **Only new photos go each time.** The app remembers which photos are
+  backed up, so each backup is the JSON (saved over the last one) and
+  the photos since. If iOS balks at a big batch, the backup goes in
+  several taps ("Back up, 2 of 3").
+- **Settings → Restore** picks the folder's files (Select all in the
+  Files picker) and merges them in: by id, the newer change winning,
+  photos matched by name, and any it can't find listed. Restoring twice,
+  or onto a phone that has newer check-ins, never loses anything.
 - **Settings shows when you last backed up**, and Japlan nudges after
   a few days of check-ins without a backup.
 
@@ -134,15 +158,7 @@ reinstalling.
   (backup and restore), `src/ui/app.ts`, `src/style.css`
 - `CLAUDE.md`, `docs/design/regions-layers-filters.md`
 
-## Open points for Jerry
+## Open points
 
-1. **Photos in the backup file**: in it, so one file restores
-   everything *(recommended; it can run to tens of MB)*, or check-ins
-   and notes only, small enough to mail.
-2. **Visited**: a check-in stays private. The public Visited column
-   stays a chat edit ("we went to X"), unless you want the backup file
-   to double as the list Claude copies Visited dates from.
-3. **The flag with a place's card open**: it checks in at that place
-   *(recommended: one button, one habit)*, or the card gets its own
-   Check in button and the header's flag is only for checking in where
-   you are.
+None. Jerry checks on the iPhone what only it can show (above), and the
+photo picker's sizes and GPS once photos are in.
