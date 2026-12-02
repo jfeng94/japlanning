@@ -43,7 +43,7 @@ describe("time", () => {
 });
 
 describe("the data files", () => {
-  it("parse with no warnings: Jerry's two flights, four plans, four hotel stays", () => {
+  it("parse with no warnings: Jerry's two flights, seven plans, four hotel stays", () => {
     const f = parseFlights(read("flights.csv"));
     const p = parsePlans(read("plans.csv"), places);
     const s = staysFrom(places);
@@ -51,7 +51,7 @@ describe("the data files", () => {
     expect(f.flights.map((x) => `${x.flight} ${x.from}-${x.to}`)).toEqual(["ZG025 SFO-NRT", "ZG026 NRT-SFO"]);
     expect(f.flights.map((x) => durationLabel(x.arrives.at - x.departs.at))).toEqual(["11 h 20 min", "9 h 10 min"]);
     expect(flightName(f.flights[0]!)).toBe("ZIPAIR ZG025");
-    expect(p.plans).toHaveLength(4);
+    expect(p.plans).toHaveLength(7);
     expect(s.stays.map((x) => x.placeId)).toEqual(["lodging:3", "lodging:4", "lodging:5", "lodging:6"]);
   });
 });
@@ -137,9 +137,18 @@ describe("the itinerary (docs/proposals/m8b-day-timetable.md)", () => {
     expect(d.grid[1]!.detail).toBe("lands Wed 13:35 San Francisco time");
   });
 
-  it("a quiet day keeps its night's hotel and nothing else", () => {
+  it("Mon Dec 14: coffee at Glitch, then both teamLabs", () => {
     expect(day("2026-12-14").stay?.placeId).toBe("lodging:3");
-    expect(day("2026-12-14").grid).toEqual([]);
+    expect(day("2026-12-14").grid.map((e) => `${e.when.time}–${e.end} ${e.title}`)).toEqual([
+      "08:00–09:00 Coffee at Glitch (optional)",
+      "09:30–12:00 teamLab Borderless",
+      "15:00–17:00 teamLab Planets TOKYO",
+    ]);
+  });
+
+  it("a quiet day keeps its night's hotel and nothing else", () => {
+    expect(day("2026-12-21").stay?.placeId).toBe("lodging:5");
+    expect(day("2026-12-21").grid).toEqual([]);
   });
 
   it("check-ins join their day at their local time, and can widen the span", () => {
