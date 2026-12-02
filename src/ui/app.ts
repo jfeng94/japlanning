@@ -3,7 +3,8 @@ import { layers } from "../config/layers.ts";
 import { pinRendererKind } from "../config/map.ts";
 import { areasOf, regionById, regions } from "../config/regions.ts";
 import { settings, updateSettings, type Settings } from "../config/settings.ts";
-import { createBookmarks, createIdbBookmarkStorage } from "../data/bookmarks.ts";
+import { createBookmarks, idbLegacyBookmarks } from "../data/bookmarks.ts";
+import { createIdbJournalStorage, createJournal } from "../journal/store.ts";
 import { loadAreaShapes, nearestChip, shapesBounds, type AreaShapes } from "../data/area-shapes.ts";
 import {
   findStation,
@@ -117,7 +118,8 @@ export function mountApp(root: HTMLElement): AppHandle {
   const startParams = new URLSearchParams(location.search);
   const filters = createStore(initialState(startParams, ctx), reduce);
   const ui = createStore<UiState, UiAction>({}, uiReduce);
-  const bookmarks = createBookmarks(createIdbBookmarkStorage());
+  const journal = createJournal(createIdbJournalStorage());
+  const bookmarks = createBookmarks(journal, idbLegacyBookmarks());
 
   let places: Place[] = [];
   let results: LoadResult[] = [];

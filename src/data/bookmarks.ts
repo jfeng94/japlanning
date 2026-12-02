@@ -1,38 +1,11 @@
-import { createStore, get, set } from "idb-keyval";
+import { createStore, get } from "idb-keyval";
+import type { Journal } from "../journal/store.ts";
 
 /**
- * Bookmarks: a set of place ids kept on the device, never in the sheet.
- * Stored whole under one key in the app's IndexedDB (same database as the
- * CSV cache, so M7's persistence request covers both).
+ * Bookmarks: the places marked on this device, never in the sheet. Since
+ * 2026-12-02 they're records in the journal (src/journal/store.ts), so a
+ * backup carries them and a restore merges them.
  */
-
-const KEY = "bookmarks:v1";
-
-export interface BookmarkStorage {
-  load(): Promise<string[]>;
-  save(ids: string[]): Promise<void>;
-}
-
-export function createIdbBookmarkStorage(dbName = "japlanning", storeName = "kv"): BookmarkStorage {
-  const store = createStore(dbName, storeName);
-  return {
-    load: async () => {
-      const v = await get<unknown>(KEY, store);
-      return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-    },
-    save: (ids) => set(KEY, ids, store),
-  };
-}
-
-export function createMemoryBookmarkStorage(initial: string[] = []): BookmarkStorage {
-  let ids = [...initial];
-  return {
-    load: async () => [...ids],
-    save: async (next) => {
-      ids = [...next];
-    },
-  };
-}
 
 export interface Bookmarks {
   has(id: string): boolean;
@@ -45,38 +18,47 @@ export interface Bookmarks {
   readonly ready: Promise<void>;
 }
 
-/**
- * In-memory set with write-through. Toggles apply immediately and are
- * saved in order; a failed save is logged, not surfaced, since the
- * in-memory state is still right for this session.
- */
-export function createBookmarks(storage: BookmarkStorage): Bookmarks {
-  const ids = new Set<string>();
-  const listeners = new Set<() => void>();
-  let queue: Promise<void> = Promise.resolve();
+/** Where bookmarks lived before the journal: one array of place ids under one key. */
+export type LegacyBookmarks = () => Promise<string[]>;
 
-  const notify = () => {
+export function idbLegacyBookmarks(dbName = "japlanning", storeName = "kv"): LegacyBookmarks {
+  const store = createStore(dbName, storeName);
+  return async () => {
+    const v = await get<unknown>("bookmarks:v1", store);
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  };
+}
+
+/**
+ * A view of the journal's bookmark records as a set. With `legacy`, a
+ * journal that has never held a bookmark (not even a removed one) first
+ * takes in the old key's ids. The old key is left as it was, so going back
+ * to an older build still finds them.
+ */
+export function createBookmarks(journal: Journal, legacy?: LegacyBookmarks): Bookmarks {
+  let ids = new Set<string>();
+  const listeners = new Set<() => void>();
+  const refresh = () => {
+    ids = new Set(journal.list("bookmark").map((r) => r.id));
     for (const l of [...listeners]) l();
   };
 
-  const ready = storage
-    .load()
-    .then((stored) => {
-      for (const id of stored) ids.add(id);
-      notify();
+  journal.subscribe((kinds) => {
+    if (kinds.has("bookmark")) refresh();
+  });
+
+  const ready = journal.ready
+    .then(async () => {
+      if (!legacy || journal.dump().some((r) => r.kind === "bookmark")) return;
+      for (const id of await legacy()) journal.put({ kind: "bookmark", id });
     })
-    .catch(() => {
-      /* nothing stored, or storage blocked: start empty */
-    });
+    .catch((e: unknown) => console.warn("bookmark migration failed", e));
 
   return {
     has: (id) => ids.has(id),
     toggle(id) {
-      if (ids.has(id)) ids.delete(id);
-      else ids.add(id);
-      notify();
-      const snapshot = [...ids];
-      queue = queue.then(() => storage.save(snapshot)).catch((e: unknown) => console.warn("bookmark save failed", e));
+      if (ids.has(id)) journal.remove("bookmark", id);
+      else journal.put({ kind: "bookmark", id });
     },
     all: () => ids,
     get size() {

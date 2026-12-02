@@ -35,8 +35,10 @@ ready with the build date, update available); see
 
 **Anything stored on the device is either validated on read or kept
 under a versioned key** (2026-11-07): settings and the remembered region
-are checked against their allowed values when read; bookmarks live under
-`bookmarks:v1`; basemap Blobs carry a sidecar (build, maxzoom, bbox) that
+are checked against their allowed values when read; bookmarks are
+records in the journal (`src/journal/store.ts`, its own IndexedDB
+database, each record checked by kind on load; under `bookmarks:v1`
+until 2026-12-02, which the first launch copies over and leaves); basemap Blobs carry a sidecar (build, maxzoom, bbox) that
 is compared with the config on every look; the service worker's cache is
 named by a content hash and older caches are deleted on activation.
 Never a bare key with an unchecked shape. Kyoto's areas and bbox were

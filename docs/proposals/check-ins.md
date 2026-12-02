@@ -133,7 +133,10 @@ with the app. The sync step would remove that limit.
 
 Each step deploys on its own:
 1. The storage layer and bookmarks moved onto it (with their existing
-   tests, plus a migration from today's key).
+   tests, plus a migration from today's key). **Done 2026-12-02**:
+   `src/journal/store.ts`, a database of its own (`japlanning-journal`);
+   the old `bookmarks:v1` key is copied once and left in place, so an
+   older build still finds it.
 2. Check-ins with notes: the header button, at a place or at your
    position, the nearest-place offer, the sheet, the card's list, the
    pin mark, the map's flags, Japlan's events and its toggle.
