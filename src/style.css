@@ -2663,3 +2663,48 @@ button {
   background: var(--bad);
   color: #fff;
 }
+
+/* ---------- Settings → Backup (check-ins, step 4) ---------- */
+
+.backup-section {
+  margin: 0 0 1rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.backup-section h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.backup-status {
+  margin: 0.6rem 0 0;
+  font-size: 0.9rem;
+}
+
+.backup-actions {
+  justify-content: flex-start;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.backup-button:disabled {
+  opacity: 0.55;
+}
+
+.restore-button {
+  position: relative;
+  cursor: pointer;
+}
+
+.restore-button.is-disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.backup-message {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.5rem;
+  background: var(--chip);
+  font-size: 0.85rem;
+}

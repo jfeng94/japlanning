@@ -535,7 +535,11 @@ proposal in `docs/proposals/` before work starts.
   place, else where the phone is, offering a known place within about
   50 m. A note and photos (2026-12-02: a Camera button for iOS's camera
   screen, a Photos button for the library, each kept at full size beside
-  a display copy and a thumbnail); a backup to Files next. On the phone only:
+  a display copy and a thumbnail); Settings → Backup saves them to Files
+  through the share sheet (the JSON and only the new photos each time)
+  and Restore merges picked files back in: never automatic, since iOS
+  shares only from a tap (a sync service would be its own proposal). On
+  the phone only:
   records in the journal (`src/journal/store.ts`, its own IndexedDB
   database), which holds the bookmarks too, each change stamped and
   removals kept, so a backup merges back record by record. A checked-in

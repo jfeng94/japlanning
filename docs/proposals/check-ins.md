@@ -1,6 +1,6 @@
 # Check-ins, and keeping what's on the phone
 
-Status: **building** (go 2026-12-02). Proposed 2026-12-01; spontaneous
+Status: **done** (2026-12-02; go the same day). Proposed 2026-12-01; spontaneous
 check-ins and the header button added the same day, and Jerry's answers
 to the open points the next (under "Decided").
 
@@ -133,8 +133,10 @@ background, so a backup is a button press:
 
 - **Settings → Back up** opens iOS's share sheet with a set of files;
   **Save to Files** puts them in a folder (say iCloud Drive → Japlan):
-  - `japlan-backup.json`: every check-in, bookmark and setting, small,
-    naming each photo by its file;
+  - `japlan-backup.json`: every journal record (check-ins, photos'
+    records, bookmarks, removals), small, naming each photo by its file.
+    Settings aren't in it: a restore shouldn't change how a phone is set
+    up, and they take a minute to set again;
   - each photo as an ordinary full-size JPEG,
     `japlan-2026-12-18-0741-a3f9.jpg` (the check-in's local date and
     time, and a short id), which Files and Photos open like any other.
@@ -142,13 +144,31 @@ background, so a backup is a button press:
 - **Only new photos go each time.** The app remembers which photos are
   backed up, so each backup is the JSON (saved over the last one) and
   the photos since. If iOS balks at a big batch, the backup goes in
-  several taps ("Back up, 2 of 3").
+  several taps ("Back up, 2 of 3"): at most 30 files or 100 MB a share.
 - **Settings → Restore** picks the folder's files (Select all in the
   Files picker) and merges them in: by id, the newer change winning,
   photos matched by name, and any it can't find listed. Restoring twice,
   or onto a phone that has newer check-ins, never loses anything.
-- **Settings shows when you last backed up**, and Japlan nudges after
-  a few days of check-ins without a backup.
+- **Settings shows when you last backed up** and what's new since.
+
+**Can it be automatic?** (Jerry, 2026-12-02.) Not without a server. iOS
+only opens the share sheet from a tap, Safari has no way for a web app to
+keep a folder and write to it (the File System Access pickers, which
+Apple opposes), and nothing runs while the app is closed. A restore needs
+the files picked too: a reinstalled app doesn't know where the backup is.
+The options were:
+- **A, chosen:** no server; the button in Settings for now (Jerry: "please
+  place the button in the settings panel for now", so no daily nudge yet),
+  photos taken in the Camera app already in iCloud Photos, and a
+  Camera-button photo offered to the camera roll as soon as it's added (a
+  toast whose tap opens the share sheet).
+- **B, a small sync service** (Cloudflare or Supabase, with sign-in):
+  every change uploads while the app is open with signal, and a restore
+  is signing in. The same step would make private details safe to show.
+  Its own proposal if wanted.
+- **C, the app writing to Google Drive itself:** ruled out; Google's
+  sign-in in a Home Screen app on iOS is unreliable and its access lasts
+  an hour.
 
 This is the honest limit of on-the-phone: what wasn't backed up is lost
 with the app. The sync step would remove that limit.
@@ -194,7 +214,22 @@ Each step deploys on its own:
    - **Where they show.** The card's check-in rows show up to four
      thumbnails, and Japlan's list says "3 photos" when there's no note.
      Diagnostics counts the photos in "Stored by this app".
-4. Backup and restore, and the last-backup line.
+4. Backup and restore, and the last-backup line. **Done 2026-12-02:**
+   - **Logic** in `src/journal/backup.ts`: the plan, the batches, the
+     state of what's backed up (`localStorage`, `japlan-backup:v1`),
+     reading a backup and restoring from picked files.
+   - **The section** is `src/ui/backup-section.ts`, at the top of
+     Settings.
+   - **The files are made ready when Settings opens,** so the tap can
+     share them at once: iOS refuses a share started after an await.
+     They're Blob handles from storage, not bytes in memory.
+   - **A photo named in the backup but not picked** still counts as
+     backed up, and can be restored later on its own with the JSON.
+   - **Without file sharing** (a desktop browser), Back up downloads
+     the files instead.
+   - **Checked in Chromium:** back up, add a photo, back up again (only
+     it went), then restore into a fresh profile with one photo left
+     out, then that photo alone.
 
 About two to three days in all, aiming to be done well before Dec 12.
 Tested with unit tests (the store, merging, the backup round trip) and

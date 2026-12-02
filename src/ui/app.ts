@@ -4,11 +4,12 @@ import { pinRendererKind } from "../config/map.ts";
 import { areasOf, regionById, regions } from "../config/regions.ts";
 import { settings, updateSettings, type Settings } from "../config/settings.ts";
 import { createBookmarks, idbLegacyBookmarks } from "../data/bookmarks.ts";
-import { createIdbJournalStorage, createJournal, type CheckinRecord, type Spot } from "../journal/store.ts";
+import { createIdbJournalStorage, createJournal, type CheckinRecord, type PhotoRecord, type Spot } from "../journal/store.ts";
 import { checkinTitle, FRESH_FIX_MS, newCheckinId, noteLine, phoneZone, placesNear, regionAt } from "../journal/checkins.ts";
 import { createCheckinFlags } from "../map/checkin-flags.ts";
 import { mountCheckinSheet, type CheckinView, type Locating } from "./checkin-sheet.ts";
 import { createIdbPhotoBlobs, photoFileName, preparePhoto } from "../journal/photos.ts";
+import { createBackupSection } from "./backup-section.ts";
 import { readExifGps } from "../journal/exif.ts";
 import { mountPhotoViewer } from "./photo-viewer.ts";
 import { dayLabel, localAt } from "../plan/time.ts";
@@ -202,6 +203,7 @@ export function mountApp(root: HTMLElement): AppHandle {
     renderSettingsSheet(settingsSheet.body, {
       onChange: onSettingsChanged,
       onDiagnostics: () => diagSheet.open(),
+      renderBackup: (container) => backupSection.render(container),
       renderOffline: (container) =>
         renderOfflineSection(container, {
           regions,
@@ -336,8 +338,7 @@ export function mountApp(root: HTMLElement): AppHandle {
     load: (id, variant) => photoBlobs.get(id, variant),
     fileName(id) {
       const p = journal.get("photo", id);
-      const c = p && journal.get("checkin", p.checkinId);
-      return c ? photoFileName(id, c.at, c.zone, p.type) : `japlan-${id}.jpg`;
+      return p ? photoName(p) : `japlan-${id}.jpg`;
     },
     onDelete(id) {
       deletePhoto(id);
@@ -362,9 +363,31 @@ export function mountApp(root: HTMLElement): AppHandle {
         () => undefined,
       );
       thumbUrls.set(photoId, u);
+      // Not there (yet: a restore may bring it): ask again next time.
+      void u.then((url) => url === undefined && thumbUrls.get(photoId) === u && thumbUrls.delete(photoId));
     }
     return u;
   }
+
+  /** A photo's name outside the app: its check-in's local date and time, and a short id. */
+  function photoName(p: PhotoRecord): string {
+    const c = journal.get("checkin", p.checkinId) ?? journal.dump().find((r) => r.kind === "checkin" && r.id === p.checkinId);
+    return c && c.kind === "checkin" && !c.deleted ? photoFileName(p.id, c.at, c.zone, p.type) : photoFileName(p.id, p.addedAt, phoneZone(), p.type);
+  }
+
+  // Settings → Backup (step 4): to Files through the share sheet, and back.
+  const backupSection = createBackupSection({
+    journal,
+    blobs: photoBlobs,
+    nameOf: photoName,
+    prepare: preparePhoto,
+    onRestored: () => {
+      thumbUrls.clear();
+      checkinsVersion++;
+      render();
+      refreshJaplan();
+    },
+  });
 
   function deletePhoto(photoId: string): void {
     journal.remove("photo", photoId);
@@ -403,7 +426,10 @@ export function mountApp(root: HTMLElement): AppHandle {
           bytes: prepared.full.size + prepared.display.size + prepared.thumb.size,
           ...(gps ? { spot: { lat: gps.lat, lng: gps.lng, accuracy: Math.round(gps.accuracy ?? 20) } } : {}),
         });
-        if (source === "camera") spotForPhoto(id);
+        if (source === "camera") {
+          spotForPhoto(id);
+          offerSaveToPhotos(prepared.full, id);
+        }
       } catch (e) {
         console.warn("photo failed", e);
         failed++;
@@ -413,6 +439,21 @@ export function mountApp(root: HTMLElement): AppHandle {
       }
     }
     if (failed > 0) showToast(failed === 1 ? "Couldn't add a photo" : `Couldn't add ${failed} photos`, 3000);
+  }
+
+  /**
+   * A Camera-button photo lives only in the app until it's backed up, so
+   * offer a copy to the camera roll (and with it iCloud Photos) right away:
+   * the toast's tap opens the share sheet, whose Save Image does it.
+   */
+  function offerSaveToPhotos(full: Blob, photoId: string): void {
+    const p = journal.get("photo", photoId);
+    if (!p || typeof navigator.canShare !== "function") return;
+    const file = new File([full], photoName(p), { type: full.type || "image/jpeg" });
+    if (!navigator.canShare({ files: [file] })) return;
+    showToast("Photo added. Tap to save a copy to Photos.", 6000, {
+      onClick: () => void navigator.share({ files: [file] }).catch(() => undefined),
+    });
   }
 
   /** Where a camera photo was taken: the phone's position now (a fix under two minutes old, else a new one). */

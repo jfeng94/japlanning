@@ -86,6 +86,8 @@ export interface SettingsSheetHandlers {
   onDiagnostics: () => void;
   /** Renders the Offline section (M7) into the given container. */
   renderOffline?: (container: HTMLElement) => void;
+  /** Renders the Backup section (check-ins, step 4) into the given container. */
+  renderBackup?: (container: HTMLElement) => void;
 }
 
 /**
@@ -117,6 +119,13 @@ export function renderSettingsSheet(body: HTMLElement, handlers: SettingsSheetHa
   const { onChange } = handlers;
   const s = settings();
   body.replaceChildren();
+
+  // Backup first: it's the one used daily on the trip (check-ins, step 4).
+  if (handlers.renderBackup) {
+    const backup = document.createElement("section");
+    handlers.renderBackup(backup);
+    body.append(backup);
+  }
 
   const intro = document.createElement("p");
   intro.className = "note";
