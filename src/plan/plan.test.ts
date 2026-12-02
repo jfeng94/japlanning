@@ -70,6 +70,13 @@ describe("parse warnings", () => {
     expect(warnings.map((w) => w.row)).toEqual([1, 2, 3, 4]);
   });
 
+  it("plans: a Kind of Transit or Reservation, blank meaning a reservation, anything else refused", () => {
+    const csv = ["ID,Place,Kind,Starts", "1,food:163,Transit,2026-12-18 18:30", "2,food:163,,2026-12-18 18:30", "3,food:163,reservation,2026-12-18 18:30", "4,food:163,Taxi,2026-12-18 18:30"].join("\n");
+    const { plans, warnings } = parsePlans(csv, places);
+    expect(plans.map((p) => p.kind)).toEqual(["transit", "reservation", "reservation"]);
+    expect(warnings.map((w) => w.row)).toEqual([4]);
+  });
+
   it("plans: a place that isn't one, a closed one, an end before the start", () => {
     const closed = places.find((p) => p.closed)!;
     const csv = [
@@ -157,6 +164,8 @@ describe("the itinerary (docs/proposals/m8b-day-timetable.md)", () => {
       "10:30–14:00 Tokyo → Kyoto by subway and Shinkansen",
       "15:00–15:30 Check in · Wayfarer Hotel · Shijo",
     ]);
+    // Transit draws in the flights' blue, not the reservations' accent.
+    expect(day("2026-12-16").grid.map((e) => e.kind)).toEqual(["check-out", "transit", "check-in"]);
   });
 
   it("a quiet day keeps its night's hotel and nothing else", () => {

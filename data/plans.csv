@@ -1,14 +1,14 @@
-ID,Place,Starts,Ends,Title,Party,Notes
-1,drinks:7,2026-12-15 15:00,,,4,
-2,food:162,2026-12-18 07:30,,,4,First of two seatings that morning
-3,food:162,2026-12-18 09:00,,,5,Second of two seatings that morning
-4,food:163,2026-12-18 18:30,,,9,Omakase course
-5,activities:33,2026-12-14 09:30,12:00,,8,Entry window 9:30–10:00; no re-entry
-6,drinks:1,2026-12-14 08:00,09:00,Coffee at Glitch (optional),,For the coffee people
-7,activities:1,2026-12-14 15:00,17:00,,8,Timed entry at 15:00
-8,lodging:3,2026-12-15 09:00,09:30,Ship suitcases to Kyoto (takkyubin),,"At the front desk, before the day's pickup: to Wayfarer Hotel for delivery Dec 16, afternoon. Keep an overnight bag."
-9,lodging:4,2026-12-20 10:00,10:30,Ship suitcases to lyf Ginza (takkyubin),,"At the front desk before the 11:00 checkout: to lyf Ginza for delivery Dec 21. Keep an overnight bag for Hakone."
-10,lodging:4,2026-12-16 10:30,14:00,Tokyo → Kyoto by subway and Shinkansen,,"About 3 to 3½ hours door to door, with the suitcases already shipped.
+ID,Place,Kind,Starts,Ends,Title,Party,Notes
+1,drinks:7,,2026-12-15 15:00,,,4,
+2,food:162,,2026-12-18 07:30,,,4,First of two seatings that morning
+3,food:162,,2026-12-18 09:00,,,5,Second of two seatings that morning
+4,food:163,,2026-12-18 18:30,,,9,Omakase course
+5,activities:33,,2026-12-14 09:30,12:00,,8,Entry window 9:30–10:00; no re-entry
+6,drinks:1,,2026-12-14 08:00,09:00,Coffee at Glitch (optional),,For the coffee people
+7,activities:1,,2026-12-14 15:00,17:00,,8,Timed entry at 15:00
+8,lodging:3,,2026-12-15 09:00,09:30,Ship suitcases to Kyoto (takkyubin),,"At the front desk, before the day's pickup: to Wayfarer Hotel for delivery Dec 16, afternoon. Keep an overnight bag."
+9,lodging:4,,2026-12-20 10:00,10:30,Ship suitcases to lyf Ginza (takkyubin),,At the front desk before the 11:00 checkout: to lyf Ginza for delivery Dec 21. Keep an overnight bag for Hakone.
+10,lodging:4,Transit,2026-12-16 10:30,14:00,Tokyo → Kyoto by subway and Shinkansen,,"About 3 to 3½ hours door to door, with the suitcases already shipped.
 1. Walk to Jimbocho Station (exit A1, a minute away). Mita line 1 stop to Otemachi (I-10 → I-09), or the Hanzomon line (Z-07 → Z-08).
 2. Walk underground to Tokyo Station and follow the signs to the Tokaido Shinkansen gates (Yaesu side), about 10–15 minutes.
 3. Nozomi to Kyoto, about 2 h 15 min; one leaves every 10 minutes or so. Reserve seats ahead (smartEX) so we sit together; E seats, on the right, face Mt Fuji.

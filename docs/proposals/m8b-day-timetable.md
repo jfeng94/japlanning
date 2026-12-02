@@ -114,6 +114,7 @@ notes move there, and the notes keep the directions.
 | --- | --- | --- |
 | ID | 1 | Stable |
 | Place | drinks:7 | A place's id; its region gives the zone and its pin the map |
+| Kind | | Optional (2026-12-02): `Transit` for getting from one place to another, drawn in the flights' blue; blank for a reservation, in the accent |
 | Starts | 2026-12-15 15:00 | Local |
 | Ends | | Optional; blocks default to an hour |
 | Title | | Optional; else the place's name |

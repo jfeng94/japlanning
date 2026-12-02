@@ -35,9 +35,18 @@ export interface Flight {
   notes?: string;
 }
 
+/**
+ * What a plan is, from its Kind column (2026-12-02): a reservation (the
+ * default, blank), or getting from one place to another, which Japlan draws
+ * in the flights' blue.
+ */
+export type PlanKind = "reservation" | "transit";
+const PLAN_KINDS: Record<string, PlanKind> = { reservation: "reservation", transit: "transit" };
+
 /** A reservation or other fixed point at a place. */
 export interface Plan {
   id: string;
+  kind: PlanKind;
   /** A place's id ("food:163"); its region gives the zone. */
   placeId: string;
   starts: LocalTime;
@@ -156,7 +165,10 @@ export function parsePlans(text: string, places: readonly Place[]): { plans: Pla
     const partyText = cell(row, "Party");
     const party = partyText ? Number(partyText) : undefined;
     if (party !== undefined && !(Number.isInteger(party) && party > 0)) return at(`Party "${partyText}" is not a number of people`);
-    plans.push({ id, placeId, starts, endMinutes, title: cell(row, "Title"), party, notes: cell(row, "Notes") });
+    const kindText = cell(row, "Kind");
+    const kind = kindText ? PLAN_KINDS[kindText.toLowerCase()] : "reservation";
+    if (!kind) return at(`Kind "${kindText}" is not Reservation or Transit`);
+    plans.push({ id, kind, placeId, starts, endMinutes, title: cell(row, "Title"), party, notes: cell(row, "Notes") });
   });
   return { plans, warnings };
 }

@@ -335,7 +335,7 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
         rows.push(["Nights", String(nights)]);
       } else {
         const p = c.kind === "event" ? c.event.plan! : undefined;
-        kind = "Reservation";
+        kind = p?.kind === "transit" ? "Transit" : "Reservation";
         title = c.kind === "event" ? c.event.title : placeLabel(src, placeId);
         if (p) {
           rows.push(["When", `${when(p.starts)}${p.endMinutes !== undefined ? ` to ${c.kind === "event" ? c.event.end : ""}` : ""}`]);

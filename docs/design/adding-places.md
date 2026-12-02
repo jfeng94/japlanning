@@ -154,6 +154,10 @@ is lighter, because Jerry is standing there.
    - **A reservation** is a row of `data/plans.csv`: the place's id
      (`food:163`; a place not in the data yet is added first), its local
      start, an optional end, the party size and a short note.
+   - **A trip between places** is a plans row too, with Kind `Transit`
+     (2026-12-02): placed at where it ends, with the route in its note.
+     Japlan draws it in the flights' blue; a blank Kind is a
+     reservation, in the accent.
    - **A hotel stay** is its lodging row's Check-in and Check-out.
 
    `npm run snapshot` checks them all (airports known, times real, the

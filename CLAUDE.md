@@ -180,7 +180,7 @@ by `npm run transit`.
 **Japlan's files** (2026-12-01, `docs/proposals/m8b-day-timetable.md`):
 `data/flights.csv` (Jerry's two so far, airports in
 `src/config/airports.ts`) and `data/plans.csv` (reservations, by place
-id), public like the rest, with no names, codes, prices or allergies.
+id; a Kind of `Transit` marks a trip, drawn in the flights' blue), public like the rest, with no names, codes, prices or allergies.
 The snapshot checks and copies them; the app loads them saved-copy-first.
 How to add one: "On the trip", step 5, in `docs/design/adding-places.md`.
 

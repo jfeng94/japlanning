@@ -1983,7 +1983,8 @@ button {
 }
 
 .japlan-chip.is-arrival,
-.japlan-chip.is-departure {
+.japlan-chip.is-departure,
+.japlan-chip.is-transit {
   border-color: var(--location);
 }
 
@@ -2034,7 +2035,8 @@ button {
 }
 
 .japlan-block.is-departure,
-.japlan-block.is-arrival {
+.japlan-block.is-arrival,
+.japlan-block.is-transit {
   border-left-color: var(--location);
   background: color-mix(in srgb, var(--location) 14%, var(--bg-raised));
 }
@@ -2172,7 +2174,8 @@ button {
 }
 
 .japlan-row.is-departure,
-.japlan-row.is-arrival {
+.japlan-row.is-arrival,
+.japlan-row.is-transit {
   border-left-color: var(--location);
   background: color-mix(in srgb, var(--location) 10%, var(--bg-raised));
 }

@@ -12,7 +12,7 @@ import { airlines, airports, zoneLabel } from "../config/airports.ts";
 import type { Flight, Plan, Stay } from "./parse.ts";
 import { addDays, dayLabel, minutesOf, timeOf, type LocalTime } from "./time.ts";
 
-export type EventKind = "departure" | "arrival" | "plan" | "check-in" | "check-out" | "checkin";
+export type EventKind = "departure" | "arrival" | "plan" | "transit" | "check-in" | "check-out" | "checkin";
 
 export interface PlanEvent {
   /** Stable within an itinerary: "flight:1:departure", "plan:3", "stay:lodging:3:check-in", "checkin:k3x9…". */
@@ -102,7 +102,8 @@ export function buildItinerary({ flights, plans, stays, checkins = [], placeName
   for (const p of plans) {
     events.push({
       key: `plan:${p.id}`,
-      kind: "plan",
+      // A trip between places draws in the flights' blue; a reservation in the accent.
+      kind: p.kind === "transit" ? "transit" : "plan",
       when: p.starts,
       end: p.endMinutes !== undefined ? timeOf(p.endMinutes) : endAfter(p.starts.time, BLOCK.plan),
       title: p.title ?? name(p.placeId),
