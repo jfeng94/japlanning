@@ -12,10 +12,10 @@ import { airlines, airports, zoneLabel } from "../config/airports.ts";
 import type { Flight, Plan, Stay } from "./parse.ts";
 import { addDays, dayLabel, minutesOf, timeOf, type LocalTime } from "./time.ts";
 
-export type EventKind = "departure" | "arrival" | "plan" | "check-in" | "check-out";
+export type EventKind = "departure" | "arrival" | "plan" | "check-in" | "check-out" | "checkin";
 
 export interface PlanEvent {
-  /** Stable within an itinerary: "flight:1:departure", "plan:3", "stay:lodging:3:check-in". */
+  /** Stable within an itinerary: "flight:1:departure", "plan:3", "stay:lodging:3:check-in", "checkin:k3x9…". */
   key: string;
   kind: EventKind;
   /** Where and when, local. */
@@ -29,6 +29,17 @@ export interface PlanEvent {
   flight?: Flight;
   plan?: Plan;
   stay?: Stay;
+  /** A check-in's id (kind "checkin"): what happened, beside what was booked. */
+  checkinId?: string;
+}
+
+/** A check-in as Japlan shows it; the app names it (its place, or "Near Gion") and gives its note's first line. */
+export interface CheckinInput {
+  id: string;
+  when: LocalTime;
+  title: string;
+  detail?: string;
+  placeId?: string;
 }
 
 export interface Day {
@@ -50,17 +61,19 @@ export interface Itinerary {
 }
 
 /** Default block lengths, in minutes, when the source gives no end. */
-const BLOCK = { flight: 60, plan: 60, stay: 30 } as const;
+const BLOCK = { flight: 60, plan: 60, stay: 30, checkin: 30 } as const;
 
 export interface ItineraryInput {
   flights: readonly Flight[];
   plans: readonly Plan[];
   stays: readonly Stay[];
+  /** Check-ins (docs/proposals/check-ins.md); left out when Japlan's toggle hides them. */
+  checkins?: readonly CheckinInput[];
   /** A place's name (and branch) for titles: "BOOK HOTEL · Jimbocho". */
   placeName: (placeId: string) => string | undefined;
 }
 
-export function buildItinerary({ flights, plans, stays, placeName }: ItineraryInput): Itinerary {
+export function buildItinerary({ flights, plans, stays, checkins = [], placeName }: ItineraryInput): Itinerary {
   const events: PlanEvent[] = [];
   const name = (id: string) => placeName(id) ?? "A place no longer listed";
   for (const f of flights) {
@@ -111,6 +124,18 @@ export function buildItinerary({ flights, plans, stays, placeName }: ItineraryIn
         stay: s,
       });
     }
+  }
+  for (const c of checkins) {
+    events.push({
+      key: `checkin:${c.id}`,
+      kind: "checkin",
+      when: c.when,
+      end: endAfter(c.when.time, BLOCK.checkin),
+      title: c.title,
+      detail: c.detail,
+      placeId: c.placeId,
+      checkinId: c.id,
+    });
   }
   events.sort((a, b) => a.when.at - b.when.at || a.key.localeCompare(b.key));
 

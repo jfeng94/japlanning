@@ -142,6 +142,24 @@ describe("the itinerary (docs/proposals/m8b-day-timetable.md)", () => {
     expect(day("2026-12-14").grid).toEqual([]);
   });
 
+  it("check-ins join their day at their local time, and can widen the span", () => {
+    const withCheckins = buildItinerary({
+      flights: parseFlights(read("flights.csv")).flights,
+      plans: [],
+      stays: staysFrom(places).stays,
+      checkins: [
+        { id: "a", when: parseLocal("2026-12-18 08:41", "Asia/Tokyo")!, title: "Choshoku Kishin · Kyoto", detail: "the tamagoyaki", placeId: "food:162" },
+        { id: "b", when: parseLocal("2026-12-02 12:05", "America/New_York")!, title: "Near Flushing" },
+      ],
+      placeName: () => undefined,
+    });
+    const dec18 = withCheckins.byDate.get("2026-12-18")!;
+    expect(dec18.grid.map((e) => `${e.when.time} ${e.kind} ${e.title}`)).toEqual(["08:41 checkin Choshoku Kishin · Kyoto"]);
+    expect(dec18.grid[0]!.checkinId).toBe("a");
+    expect(withCheckins.days[0]!.date).toBe("2026-12-02");
+    expect(withCheckins.byDate.get("2026-12-02")!.zone).toBe("America/New_York");
+  });
+
   it("opens on today during the trip, on the first day before it, the last after", () => {
     expect(openingDate(it_, "2026-12-01")).toBe("2026-12-12");
     expect(openingDate(it_, "2026-12-18")).toBe("2026-12-18");

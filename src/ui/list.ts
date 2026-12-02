@@ -3,12 +3,13 @@ import type { LayerConfig, Place } from "../data/types.ts";
 import { distanceM, formatDistance, type LatLng } from "../geo/distance.ts";
 import { tag } from "./chips.ts";
 import bookmarkIcon from "./icons/bookmark.webp";
+import checkinIcon from "./icons/checkin.webp";
 import closedIcon from "./icons/closed.webp";
 import starIcon from "./icons/star.webp";
 import unknownIcon from "./icons/unknown.webp";
 
 /** Badge artwork per mark. */
-const BADGES: Record<Mark, string> = { bookmark: bookmarkIcon, unknown: unknownIcon, closed: closedIcon, star: starIcon };
+const BADGES: Record<Mark, string> = { bookmark: bookmarkIcon, checkin: checkinIcon, unknown: unknownIcon, closed: closedIcon, star: starIcon };
 
 export interface ListOptions {
   layers: LayerConfig[];

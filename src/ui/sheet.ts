@@ -27,7 +27,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") for (const s of openSheets) s.close();
 });
 
-export function createSheet(root: HTMLElement, title: string, onOpen?: () => void): Sheet {
+export function createSheet(root: HTMLElement, title: string, onOpen?: () => void, onClose?: () => void): Sheet {
   const backdrop = document.createElement("div");
   backdrop.className = "sheet-backdrop";
 
@@ -78,6 +78,7 @@ export function createSheet(root: HTMLElement, title: string, onOpen?: () => voi
       backdrop.classList.remove("is-open");
       aside.classList.remove("is-open");
       if (openSheets.size === 0) document.body.classList.remove("sheet-open");
+      onClose?.();
     },
     setBack(handler, label) {
       onBack = handler;

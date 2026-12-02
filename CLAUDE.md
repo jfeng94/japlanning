@@ -530,6 +530,16 @@ proposal in `docs/proposals/` before work starts.
     button beside Today switches the hour grid to a short list of the
     day's events, remembered on the device.
   - **M10's trip** may later add its stops as plans.
+- **Check-ins** (2026-12-02, `docs/proposals/check-ins.md`): the
+  header's flag (the icon Jerry picked) checks in at an open card's
+  place, else where the phone is, offering a known place within about
+  50 m. A note now, photos and a backup to Files next. On the phone only:
+  records in the journal (`src/journal/store.ts`, its own IndexedDB
+  database), which holds the bookmarks too, each change stamped and
+  removals kept, so a backup merges back record by record. A checked-in
+  place's pin and row wear the flag; a check-in away from places is a
+  flag on the map; Japlan shows them in orange, with a toggle to hide
+  them.
 - **M9. Wide layout.** List beside map on iPad and desktop.
 - **M10. Trip planner** (after the main milestones; icon in
   `src/ui/icons/trip.webp`). Each card gets "Add to trip" / "Remove from

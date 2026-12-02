@@ -9,6 +9,8 @@ describe("markFor", () => {
     expect(markFor({ hours: "unknown", bookmarked: true, starred: true, ...seeking })).toBe("unknown");
     expect(markFor({ hours: "closed", bookmarked: true, starred: true, ...seeking })).toBe("closed");
     expect(markFor({ hours: "open", bookmarked: true, starred: true, ...seeking })).toBe("bookmark");
+    expect(markFor({ hours: "open", bookmarked: true, checkedIn: true, starred: true, ...seeking })).toBe("checkin");
+    expect(markFor({ hours: "closed", checkedIn: true, bookmarked: false, starred: false, ...seeking })).toBe("closed");
     expect(markFor({ hours: "open", bookmarked: false, starred: true, ...seeking })).toBe("star");
     expect(markFor({ bookmarked: false, starred: false, ...seeking })).toBeUndefined();
   });

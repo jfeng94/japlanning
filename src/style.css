@@ -8,6 +8,8 @@
   --ok: #2e7d32;
   --bad: #c62828;
   --location: #1a73e8;
+  /* Check-ins: the orange of the flag Jerry picked (src/ui/icons/checkin.webp). */
+  --checkin: #d9730d;
   --rule: #e4ddd4;
   --chip: #efe9e1;
   --hatch: rgba(31, 26, 23, 0.28);
@@ -27,6 +29,7 @@
     --ok: #66bb6a;
     --bad: #ef5350;
     --location: #4d9cf0;
+    --checkin: #f0a04b;
     --rule: #332c28;
     --chip: #2c2522;
     --hatch: rgba(241, 235, 228, 0.32);
@@ -849,6 +852,7 @@ button {
 }
 
 .dom-pin[data-mark="bookmark"] img.dom-pin-badge,
+.dom-pin[data-mark="checkin"] img.dom-pin-badge,
 .dom-pin[data-mark="unknown"] img.dom-pin-badge,
 .dom-pin[data-mark="closed"] img.dom-pin-badge,
 .dom-pin[data-mark="star"] img.dom-pin-badge {
@@ -2254,4 +2258,206 @@ button {
   .japlan .japlan-grid {
     animation: none !important;
   }
+}
+
+/* ---------- check-ins (docs/proposals/check-ins.md) ---------- */
+
+.japlan-block.is-checkin,
+.japlan-row.is-checkin {
+  border-left-color: var(--checkin);
+  background: color-mix(in srgb, var(--checkin) 14%, var(--bg-raised));
+}
+
+.japlan-chip.is-checkin {
+  border-color: var(--checkin);
+}
+
+/* A check-in is a moment, so its block is short: the time and one line of title; the note shows in the list view. */
+.japlan-block.is-checkin .japlan-block-title {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.japlan-block.is-checkin .japlan-block-detail {
+  display: none;
+}
+
+.japlan-checkins img {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+/* Hidden check-ins: the toggle's flag greys out, as the bookmark seal does when off. */
+.japlan-checkins[aria-pressed="false"] img {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.checkin {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.checkin-where h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.checkin-sub {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.checkin-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.checkin-offers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.checkin-offers .checkin-label {
+  width: 100%;
+}
+
+.checkin-offer {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+
+.checkin-offer-m {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.checkin-unlink,
+.checkin-locate {
+  margin-top: 0.5rem;
+}
+
+.checkin-unlink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
+.checkin-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.checkin-when .checkin-label {
+  min-width: 3rem;
+}
+
+.checkin-time {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.checkin-zone {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* 16px or more, or iOS zooms the page when the field takes focus. */
+.checkin-note {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.6rem;
+  background: var(--bg);
+  color: var(--fg);
+  resize: vertical;
+}
+
+.checkin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.checkin-actions:empty {
+  display: none;
+}
+
+.checkin-action {
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.checkin-delete {
+  align-self: flex-start;
+  margin-top: 0.5rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bad);
+  font-size: 0.85rem;
+}
+
+.checkin-delete.is-armed {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: #fff;
+}
+
+.detail-checkins ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.detail-checkin {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-left: 3px solid var(--checkin);
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--checkin) 10%, var(--bg-raised));
+  color: var(--fg);
+  text-align: left;
+  font: inherit;
+}
+
+.detail-checkin-when {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.detail-checkin-note {
+  color: var(--muted);
+  font-size: 0.85rem;
 }

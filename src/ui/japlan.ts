@@ -12,6 +12,7 @@ import type { Place } from "../data/types.ts";
 import { elsewhereLabel, flightName, openingDate, type Day, type Itinerary, type PlanEvent } from "../plan/days.ts";
 import type { Flight, Stay } from "../plan/parse.ts";
 import { addDays, dayLabel, durationLabel, localAt, minutesOf, phoneToday, type LocalTime } from "../plan/time.ts";
+import checkinIcon from "./icons/checkin.webp";
 
 export interface JaplanSource {
   itinerary: Itinerary;
@@ -19,8 +20,10 @@ export interface JaplanSource {
 }
 
 export interface JaplanHandlers {
-  /** The current itinerary, or undefined while nothing has loaded. */
-  source(): JaplanSource | undefined;
+  /** The current itinerary, with or without your check-ins, or undefined while nothing has loaded. */
+  source(withCheckins: boolean): JaplanSource | undefined;
+  /** A check-in's block was tapped: its own sheet is its card (docs/proposals/check-ins.md). */
+  onCheckin(checkinId: string): void;
   /** Leave Japlan for the place's card. */
   onPlaceCard(placeId: string): void;
   /** Leave Japlan for the place on the map. */
@@ -61,6 +64,25 @@ function saveView(view: View): void {
   }
 }
 
+/** Check-ins shown among the plans, or hidden to see only what was booked (Jerry, 2026-12-01); remembered. */
+const CHECKINS_KEY = "japlan-checkins";
+
+function readCheckinsShown(): boolean {
+  try {
+    return localStorage.getItem(CHECKINS_KEY) !== "hidden";
+  } catch {
+    return true;
+  }
+}
+
+function saveCheckinsShown(shown: boolean): void {
+  try {
+    localStorage.setItem(CHECKINS_KEY, shown ? "shown" : "hidden");
+  } catch {
+    /* private mode: the choice lasts this session */
+  }
+}
+
 const LIST_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>`;
 const HOURS_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M8.5 3.5v17"/></svg>`;
 
@@ -73,6 +95,10 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
   let date: string | undefined;
   let card: Card | undefined;
   let view: View = readView();
+  let checkinsShown = readCheckinsShown();
+  const source = () => h.source(checkinsShown);
+  /** An event's tap: a check-in opens its own sheet, anything else its card here. */
+  const tap = (event: PlanEvent) => (event.checkinId ? h.onCheckin(event.checkinId) : openCard({ kind: "event", event }));
 
   // Swipe left for the next day, right for the previous; on a card, right goes back to the day.
   // Only a clearly sideways, quick stroke counts, so scrolling the hours never changes the day.
@@ -106,7 +132,7 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
 
   /** One day on or back, within the trip, sliding in from the side it comes from. */
   function step(delta: 1 | -1): void {
-    const itinerary = h.source()?.itinerary;
+    const itinerary = source()?.itinerary;
     if (!itinerary || !date) return;
     const to = addDays(date, delta);
     if (!itinerary.byDate.has(to)) return;
@@ -123,11 +149,11 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
   }
 
   function render(): void {
-    const src = h.source();
+    const src = source();
     root.replaceChildren();
     if (!src || src.itinerary.days.length === 0) {
       h.setBack(undefined);
-      root.append(note(src ? "No plans yet. Flights, reservations and hotel stays show here once they're in the data." : "Loading…"));
+      root.append(note(src ? "No plans yet. Flights, reservations, hotel stays and your check-ins show here." : "Loading…"));
       return;
     }
     const { itinerary } = src;
@@ -171,14 +197,26 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
     });
     toggle.innerHTML = view === "list" ? HOURS_ICON : LIST_ICON;
     toggle.setAttribute("aria-pressed", String(view === "list"));
-    nav.append(prev, title, next, today, toggle);
+    const checkins = button("japlan-view japlan-checkins", "", checkinsShown ? "Hide check-ins" : "Show check-ins", () => {
+      checkinsShown = !checkinsShown;
+      saveCheckinsShown(checkinsShown);
+      render();
+      scrollToFirst();
+    });
+    const flag = el("img");
+    flag.src = checkinIcon;
+    flag.alt = "";
+    flag.draggable = false;
+    checkins.append(flag);
+    checkins.setAttribute("aria-pressed", String(checkinsShown));
+    nav.append(prev, title, next, today, checkins, toggle);
 
     const band = el("div", "japlan-band");
     if (day.stay) {
       const stay = day.stay;
       band.append(chip("japlan-chip is-stay", `Night · ${placeLabel(src, stay.placeId)}`, () => openCard({ kind: "stay", stay })));
     }
-    for (const e of day.elsewhere) band.append(chip(`japlan-chip is-${e.kind}`, elsewhereLabel(e), () => openCard({ kind: "event", event: e })));
+    for (const e of day.elsewhere) band.append(chip(`japlan-chip is-${e.kind}`, elsewhereLabel(e), () => tap(e)));
     if (!day.stay && day.elsewhere.length === 0 && day.grid.length === 0) band.append(el("span", "japlan-quiet", "Nothing planned"));
 
     // The date and the band stay pinned above the grid as it scrolls.
@@ -198,7 +236,7 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
         nowShown = true;
       }
       const li = el("li");
-      const row = button(`japlan-row is-${event.kind}`, "", `${event.when.time} ${event.title}`, () => openCard({ kind: "event", event }));
+      const row = button(`japlan-row is-${event.kind}`, "", `${event.when.time} ${event.title}`, () => tap(event));
       const ends = event.plan?.endMinutes !== undefined ? `–${event.end}` : "";
       const main = el("span", "japlan-row-main");
       main.append(el("span", "japlan-row-title", event.title));
@@ -224,7 +262,7 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
     for (const { event, column, columns } of layout(day.grid)) {
       const start = minutesOf(event.when.time) ?? 0;
       const end = Math.max(minutesOf(event.end) ?? start, start + MIN_BLOCK);
-      const b = button(`japlan-block is-${event.kind}`, "", `${event.when.time} ${event.title}`, () => openCard({ kind: "event", event }));
+      const b = button(`japlan-block is-${event.kind}`, "", `${event.when.time} ${event.title}`, () => tap(event));
       b.style.top = `${(start / 60) * HOUR}px`;
       b.style.height = `${((Math.min(end, 1440) - start) / 60) * HOUR - 2}px`;
       b.style.left = `calc(3.2rem + (100% - 3.6rem) * ${column / columns})`;
@@ -254,7 +292,7 @@ export function mountJaplan(body: HTMLElement, h: JaplanHandlers): Japlan {
     const g = root.querySelector<HTMLElement>(".japlan-grid");
     const top = root.querySelector<HTMLElement>(".japlan-top");
     if (!g || !top) return;
-    const day = date ? h.source()?.itinerary.byDate.get(date) : undefined;
+    const day = date ? source()?.itinerary.byDate.get(date) : undefined;
     const first = day?.grid[0] ? (minutesOf(day.grid[0].when.time) ?? 480) : 480;
     body.scrollTop = 0;
     // Where the grid starts in the scrolled content, measured rather than assumed (the band's height varies).

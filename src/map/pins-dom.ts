@@ -3,6 +3,7 @@ import { iconAssetUrl } from "../config/icons.ts";
 import { pinLabelMinZoom, pinStyle, type PinStyle } from "../config/map.ts";
 import type { Mark } from "../data/marks.ts";
 import bookmarkIcon from "../ui/icons/bookmark.webp";
+import checkinIcon from "../ui/icons/checkin.webp";
 import closedIcon from "../ui/icons/closed.webp";
 import starIcon from "../ui/icons/star.webp";
 import unknownIcon from "../ui/icons/unknown.webp";
@@ -10,7 +11,7 @@ import type { MapView } from "./map.ts";
 import type { Pin, PinRenderer } from "./pins.ts";
 
 /** Badge artwork per mark. */
-export const BADGES: Record<Mark, string> = { bookmark: bookmarkIcon, unknown: unknownIcon, closed: closedIcon, star: starIcon };
+export const BADGES: Record<Mark, string> = { bookmark: bookmarkIcon, checkin: checkinIcon, unknown: unknownIcon, closed: closedIcon, star: starIcon };
 
 /**
  * One pin's HTML: a button holding the art, the badge and the name.

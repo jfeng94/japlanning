@@ -26,16 +26,56 @@ export interface BookmarkRecord extends Base {
   kind: "bookmark";
 }
 
-export type JournalRecord = BookmarkRecord;
+/** Where the phone was: a check-in away from a known place (docs/proposals/check-ins.md). */
+export interface Spot {
+  lat: number;
+  lng: number;
+  /** Metres, as the device reported it. */
+  accuracy: number;
+}
+
+/** A check-in: at a place in the data, or at a spot, or (no fix yet) neither. */
+export interface CheckinRecord extends Base {
+  kind: "checkin";
+  /** The moment, epoch ms; editable ("I was here at lunch"). */
+  at: number;
+  /** The IANA zone it's shown in: its place's region's, the region holding its spot, else the phone's. */
+  zone: string;
+  placeId?: string;
+  spot?: Spot;
+  note?: string;
+  /** Epoch ms when it was made. */
+  createdAt: number;
+}
+
+export type JournalRecord = BookmarkRecord | CheckinRecord;
 export type RecordKind = JournalRecord["kind"];
 export type RecordOf<K extends RecordKind> = Extract<JournalRecord, { kind: K }>;
-/** A record as a caller writes it; the journal stamps `changedAt`. */
-export type Draft<K extends RecordKind> = Omit<RecordOf<K>, "changedAt" | "deleted">;
+/** A record as a caller writes it, of any kind; the journal stamps `changedAt`. */
+export type Draft = { [K in RecordKind]: Omit<RecordOf<K>, "changedAt" | "deleted"> }[RecordKind];
 
 /** Checks for what storage or a backup hands back, by kind; anything else is ignored. */
 const VALID: Record<RecordKind, (r: Record<string, unknown>) => boolean> = {
   bookmark: () => true,
+  checkin: (r) =>
+    isFiniteNumber(r.at) &&
+    isFiniteNumber(r.createdAt) &&
+    typeof r.zone === "string" &&
+    r.zone !== "" &&
+    (r.placeId === undefined || typeof r.placeId === "string") &&
+    (r.note === undefined || typeof r.note === "string") &&
+    (r.spot === undefined || isSpot(r.spot)),
 };
+
+function isFiniteNumber(x: unknown): x is number {
+  return typeof x === "number" && Number.isFinite(x);
+}
+
+function isSpot(x: unknown): x is Spot {
+  if (typeof x !== "object" || x === null) return false;
+  const s = x as Record<string, unknown>;
+  return isFiniteNumber(s.lat) && isFiniteNumber(s.lng) && isFiniteNumber(s.accuracy) && Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180;
+}
 
 /** Where the journal keeps its records. */
 export interface JournalStorage {
@@ -79,7 +119,7 @@ export interface Journal {
   /** One live record, or undefined if there's none or it was removed. */
   get<K extends RecordKind>(kind: K, id: string): RecordOf<K> | undefined;
   /** Add or replace a record, stamped now. */
-  put<K extends RecordKind>(draft: Draft<K>): RecordOf<K>;
+  put<D extends Draft>(draft: D): RecordOf<D["kind"]>;
   /** Remove a record, leaving a tombstone. Nothing happens if it isn't there. */
   remove(kind: RecordKind, id: string): void;
   /** Take in records from elsewhere (a backup): each replaces ours if it changed later. Returns how many did. */
@@ -141,9 +181,9 @@ export function createJournal(storage: JournalStorage, now: () => number = Date.
     get<K extends RecordKind>(kind: K, id: string) {
       return live(records.get(recordKey({ kind, id }))) as RecordOf<K> | undefined;
     },
-    put<K extends RecordKind>(draft: Draft<K>) {
+    put<D extends Draft>(draft: D) {
       const key = recordKey(draft);
-      const record = { ...draft, changedAt: stamp(key) } as unknown as RecordOf<K>;
+      const record = { ...draft, changedAt: stamp(key) } as unknown as RecordOf<D["kind"]>;
       records.set(key, record);
       write(record);
       notify(new Set([draft.kind]));

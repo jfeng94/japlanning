@@ -139,7 +139,20 @@ Each step deploys on its own:
    older build still finds it.
 2. Check-ins with notes: the header button, at a place or at your
    position, the nearest-place offer, the sheet, the card's list, the
-   pin mark, the map's flags, Japlan's events and its toggle.
+   pin mark, the map's flags, Japlan's events and its toggle. **Done
+   2026-12-02**, as described above, with these details settled while
+   building:
+   - The sheet saves the note half a second after typing stops (and on
+     closing), and Delete takes two taps.
+   - The offer reaches 50 m, or the fix's own accuracy up to 100 m, and
+     lists at most three places; "Not here" unlinks again.
+   - With Location off in Settings, a check-in away from places saves
+     without a spot and offers "Use my location" instead of looking by
+     itself.
+   - The pin mark ranks below "?" and "zz" and above the bookmark
+     (`regions-layers-filters.md`, "Marks").
+   - Japlan's check-ins are orange (the flag's colour, `--checkin`);
+     tapping one opens its sheet, whose Back returns to the day.
 3. Photos: picking, shrinking, thumbnails, the full-screen view.
 4. Backup and restore, and the last-backup line.
 

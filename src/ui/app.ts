@@ -4,7 +4,11 @@ import { pinRendererKind } from "../config/map.ts";
 import { areasOf, regionById, regions } from "../config/regions.ts";
 import { settings, updateSettings, type Settings } from "../config/settings.ts";
 import { createBookmarks, idbLegacyBookmarks } from "../data/bookmarks.ts";
-import { createIdbJournalStorage, createJournal } from "../journal/store.ts";
+import { createIdbJournalStorage, createJournal, type CheckinRecord, type Spot } from "../journal/store.ts";
+import { checkinTitle, FRESH_FIX_MS, newCheckinId, noteLine, phoneZone, placesNear, regionAt } from "../journal/checkins.ts";
+import { createCheckinFlags } from "../map/checkin-flags.ts";
+import { mountCheckinSheet, type CheckinView, type Locating } from "./checkin-sheet.ts";
+import { dayLabel, localAt } from "../plan/time.ts";
 import { loadAreaShapes, nearestChip, shapesBounds, type AreaShapes } from "../data/area-shapes.ts";
 import {
   findStation,
@@ -217,6 +221,7 @@ export function mountApp(root: HTMLElement): AppHandle {
   japlanSheet.body.parentElement!.classList.add("japlan-sheet");
   const japlan = mountJaplan(japlanSheet.body, {
     source: japlanSource,
+    onCheckin: (id) => openCheckin(id, true),
     onPlaceCard: (id) => {
       japlanSheet.close();
       openPlaceById(id);
@@ -224,27 +229,27 @@ export function mountApp(root: HTMLElement): AppHandle {
     setBack: (back, label) => japlanSheet.setBack(back, label),
     onShowOnMap: (id) => {
       japlanSheet.close();
-      if (!openPlaceById(id)) return;
-      // The card opens at half; for the map, drop it to its strip once the selection has presented.
-      const place = places.find((p) => p.id === id);
-      setTimeout(() => {
-        panel.setHeight("strip");
-        if (place) view.focus(place.lng, place.lat);
-      }, 0);
+      showPlaceOnMap(id);
     },
   });
   /** Japlan's files as last loaded (data/flights.csv, data/plans.csv); the stays come from the lodging places. */
   const planTexts: { flights?: string; plans?: string } = {};
   let japlanMemo: { key: unknown[]; source: JaplanSource } | undefined;
-  function japlanSource(): JaplanSource | undefined {
+  function japlanSource(withCheckins: boolean): JaplanSource | undefined {
     if (planTexts.flights === undefined && planTexts.plans === undefined && places.length === 0) return undefined;
-    const key = [planTexts.flights, planTexts.plans, places];
+    const key = [planTexts.flights, planTexts.plans, places, withCheckins ? checkinsVersion : -1];
     if (japlanMemo && japlanMemo.key.every((k, i) => k === key[i])) return japlanMemo.source;
     const byId = new Map(places.map((p) => [p.id, p]));
     const itinerary = buildItinerary({
       flights: planTexts.flights ? parseFlights(planTexts.flights).flights : [],
       plans: planTexts.plans ? parsePlans(planTexts.plans, places).plans : [],
       stays: staysFrom(places).stays,
+      checkins: withCheckins
+        ? journal.list("checkin").map((r) => {
+            const place = r.placeId ? byId.get(r.placeId) : undefined;
+            return { id: r.id, when: localAt(r.at, r.zone), title: titleOf(r, place), detail: noteLine(r.note), placeId: place?.id };
+          })
+        : [],
       placeName: (id) => {
         const p = byId.get(id);
         return p && (p.branch ? `${p.name} · ${p.branch}` : p.name);
@@ -256,6 +261,187 @@ export function mountApp(root: HTMLElement): AppHandle {
   /** Redraw Japlan if it's open (its data changed). */
   function refreshJaplan(): void {
     if (japlanSheet.isOpen()) japlan.render();
+  }
+
+  // ---- check-ins (docs/proposals/check-ins.md): kept in the journal, on this phone only ----
+  /** Bumped on every check-in change, so Japlan's memo knows to rebuild. */
+  let checkinsVersion = 0;
+  /** Where each check-in without a spot stands with the location, while this session lasts. */
+  const locating = new Map<string, Locating>();
+  const checkinSheet = createSheet(root, "Check-in", undefined, () => checkinPanel.flush());
+  checkinSheet.body.parentElement!.classList.add("checkin-sheet");
+  const checkinPanel = mountCheckinSheet(checkinSheet.body, {
+    view: checkinView,
+    onTime: (id, at) => updateCheckin(id, { at }),
+    onNote: (id, text) => updateCheckin(id, { note: text.trim() === "" ? undefined : text }),
+    onLink(id, placeId) {
+      const place = placeId ? places.find((p) => p.id === placeId) : undefined;
+      const spot = journal.get("checkin", id)?.spot;
+      updateCheckin(id, place ? { placeId: place.id, zone: zoneOf(place) } : { placeId: undefined, zone: spotZone(spot) });
+    },
+    onLocate: (id) => locateCheckin(id, true),
+    onDelete(id) {
+      journal.remove("checkin", id);
+      checkinSheet.close();
+      showToast("Check-in deleted");
+    },
+    onPlaceCard(placeId) {
+      checkinSheet.close();
+      openPlaceById(placeId);
+    },
+    onShowOnMap(id) {
+      const r = journal.get("checkin", id);
+      checkinSheet.close();
+      if (!r) return;
+      const place = r.placeId ? places.find((p) => p.id === r.placeId) : undefined;
+      if (place) return showPlaceOnMap(place.id);
+      const spot = r.spot;
+      if (!spot) return;
+      const go = () => {
+        if (regionAt(spot, regions)?.id !== filters.get().region) {
+          const region = regionAt(spot, regions);
+          if (region) filters.dispatch({ type: "setRegion", region: region.id });
+        }
+        panel.setHeight("strip");
+        view.focus(spot.lng, spot.lat, 16);
+      };
+      // An open card closes first (through history, so a moment later), then the map moves.
+      if (ui.get().selectedId !== undefined) {
+        deselect();
+        setTimeout(go, 150);
+      } else go();
+    },
+  });
+
+  /**
+   * The header's flag: with a place's card open, check in there; otherwise
+   * where you are, from the last fix if it's recent, else a new one.
+   */
+  function checkIn(): void {
+    const { selectedId, page } = ui.get();
+    const place = page === undefined && selectedId && !isStationSelection(selectedId) ? places.find((p) => p.id === selectedId) : undefined;
+    const now = Date.now();
+    const id = newCheckinId();
+    journal.put({ kind: "checkin", id, at: now, createdAt: now, zone: place ? zoneOf(place) : phoneZone(), ...(place ? { placeId: place.id } : {}) });
+    // Ask once more that WebKit keep the app's storage (M7 asks before the first map download).
+    void navigator.storage?.persist?.().catch(() => undefined);
+    if (!place) locateCheckin(id, false);
+    openCheckin(id);
+  }
+
+  function openCheckin(id: string, fromJaplan = false): void {
+    checkinPanel.show(id);
+    // From Japlan, the head button goes back to the day it came from.
+    checkinSheet.setBack(
+      fromJaplan
+        ? () => {
+            checkinSheet.close();
+            japlanSheet.open();
+          }
+        : undefined,
+      "Back to Japlan",
+    );
+    checkinSheet.open();
+  }
+
+  /** A spot for a check-in away from places: the last fix if it's recent, else one asked for now. */
+  function locateCheckin(id: string, asked: boolean): void {
+    const fresh = position && Date.now() - position.at < FRESH_FIX_MS ? position : undefined;
+    if (fresh) return setSpot(id, fresh);
+    // With Location off in Settings, the app only looks when asked ("Use my location").
+    if (!asked && !settings().location) {
+      locating.set(id, "off");
+      return checkinPanel.refresh();
+    }
+    const geo = navigator.geolocation;
+    if (!geo) {
+      locating.set(id, "failed");
+      return checkinPanel.refresh();
+    }
+    locating.set(id, "finding");
+    checkinPanel.refresh();
+    geo.getCurrentPosition(
+      (p) => {
+        locating.delete(id);
+        setSpot(id, { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy });
+      },
+      (e) => {
+        locating.set(id, "failed");
+        checkinPanel.refresh();
+        if (e.code === 1) showToast("The phone is blocking location for this app. Tap for the fix.", 8000, { onClick: () => diagSheet.open() });
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: FRESH_FIX_MS },
+    );
+  }
+
+  function setSpot(id: string, p: Spot): void {
+    const r = journal.get("checkin", id);
+    if (!r || r.placeId) return; // linked to a place meanwhile
+    const spot = { lat: p.lat, lng: p.lng, accuracy: Math.round(p.accuracy) };
+    updateCheckin(id, { spot, zone: spotZone(spot) });
+  }
+
+  /** The zone a spot's time is shown in: its region's, else the phone's. */
+  function spotZone(spot: Spot | undefined): string {
+    return (spot && regionAt(spot, regions)?.timeZone) ?? phoneZone();
+  }
+
+  /** Change some of a check-in's fields; one set to undefined is dropped. */
+  function updateCheckin(id: string, patch: Partial<Omit<CheckinRecord, "kind" | "id" | "changedAt" | "deleted">>): void {
+    const r = journal.get("checkin", id);
+    if (!r) return;
+    const next: Record<string, unknown> = { ...r, ...patch };
+    delete next["changedAt"];
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    journal.put(next as Omit<CheckinRecord, "changedAt">);
+  }
+
+  /** The area at a check-in's spot, as Here names it ("Gion"). */
+  function areaOfSpot(spot: Spot): string | undefined {
+    const region = regionAt(spot, regions);
+    if (!region) return undefined;
+    return areaAt(areasOf(region.id), places.filter((p) => p.region === region.id), spot, { ...(region.bbox ? { bbox: region.bbox } : {}), shapes: shapes.get(region.id) });
+  }
+
+  function titleOf(r: CheckinRecord, place: Place | undefined): string {
+    return checkinTitle(r, place, r.spot && !r.placeId ? areaOfSpot(r.spot) : undefined, r.spot ? regionAt(r.spot, regions) : undefined);
+  }
+
+  function checkinView(id: string): CheckinView | undefined {
+    const r = journal.get("checkin", id);
+    if (!r) return undefined;
+    const place = r.placeId ? places.find((p) => p.id === r.placeId) : undefined;
+    const region = place ? regionById(place.region) : r.spot ? regionAt(r.spot, regions) : undefined;
+    return {
+      record: r,
+      ...(place ? { place } : {}),
+      ...(!r.placeId && r.spot ? { area: areaOfSpot(r.spot), nearby: placesNear(r.spot, places) } : { nearby: [] }),
+      ...(region ? { regionLabel: region.label } : {}),
+      ...(locating.has(id) ? { locating: locating.get(id) } : {}),
+    };
+  }
+
+  /** A place's check-ins for its card, newest first. */
+  function checkinsAt(placeId: string): { id: string; when: string; note?: string }[] {
+    return journal
+      .list("checkin")
+      .filter((r) => r.placeId === placeId)
+      .sort((a, b) => b.at - a.at)
+      .map((r) => {
+        const t = localAt(r.at, r.zone);
+        return { id: r.id, when: `${dayLabel(t.date)} · ${t.time}`, ...(r.note ? { note: noteLine(r.note, 90) } : {}) };
+      });
+  }
+
+  /** Leave a sheet for a place on the map: its card, dropped to the strip, the map on its pin. */
+  function showPlaceOnMap(id: string): void {
+    if (!openPlaceById(id)) return;
+    // The card opens at half; for the map, drop it to its strip once the selection has presented.
+    const place = places.find((p) => p.id === id);
+    setTimeout(() => {
+      panel.setHeight("strip");
+      if (place) view.focus(place.lng, place.lat);
+    }, 0);
   }
 
   const diagnostics = mountDiagnostics(diagSheet.body, () => void reload(), async () => {
@@ -282,6 +468,7 @@ export function mountApp(root: HTMLElement): AppHandle {
     onSharedLink: (id) => openPlaceById(id),
     onSettings: settingsSheet.open,
     onJaplan: japlanSheet.open,
+    onCheckin: checkIn,
   });
 
   /** Offline basemaps (M7): downloaded whole, kept as Blobs in IndexedDB. */
@@ -323,6 +510,8 @@ export function mountApp(root: HTMLElement): AppHandle {
   // The subway lines in their colours (docs/proposals/m8-transit.md), above the area shapes and under the pins;
   // the Lines button under fit and locate hides or shows them one by one, remembered on this device.
   const transitLayers = createTransitLayers(view);
+  // Check-ins away from known places, as small flags (docs/proposals/check-ins.md).
+  const checkinFlags = createCheckinFlags(view);
   let hiddenLines = loadHiddenLines();
   const applyHiddenLines = (hidden: Set<string>) => {
     hiddenLines = hidden;
@@ -363,6 +552,9 @@ export function mountApp(root: HTMLElement): AppHandle {
    */
   function onPinSelect(pinId: string | undefined, at?: { x: number; y: number }): void {
     const { selectedId, page } = ui.get();
+    // A check-in's flag, drawn over the stations, opens its sheet.
+    const flag = pinId === undefined && at && page === undefined ? checkinFlags.flagAt(at, STATION_TAP_SLOP_PX) : undefined;
+    if (flag !== undefined) return openCheckin(flag);
     const station = pinId === undefined && at && page !== "area" ? transitLayers.stationAt(at, STATION_TAP_SLOP_PX) : undefined;
     const id = pinId ?? (station !== undefined ? STATION_SELECTION + station : undefined);
     // A station opened from the map starts on its first line; the arrows keep theirs (step).
@@ -1114,6 +1306,8 @@ export function mountApp(root: HTMLElement): AppHandle {
         at: hoursAt(state),
         timeZone: zoneOf(selected),
         onShowOnMap: () => present(selected),
+        checkins: checkinsAt(selected.id),
+        onOpenCheckin: (id) => openCheckin(id),
       });
       renderDetailStrip(detailStrip, selected, {
         isBookmarked: (id) => bookmarks.has(id),
@@ -1176,6 +1370,13 @@ export function mountApp(root: HTMLElement): AppHandle {
     const pinMarks = areaMap ? new Map(pinned.filter((p) => bookmarks.has(p.id)).map((p) => [p.id, "bookmark" as const])) : marksFor(pinned);
     pins.update(placesToPins(pinned, regionLayers, pinMarks));
     pins.setSelected(areaMap ? undefined : selectedId);
+    checkinFlags.set(
+      journal
+        .list("checkin")
+        .filter((r) => !r.placeId && r.spot)
+        .map((r) => ({ id: r.id, lat: r.spot!.lat, lng: r.spot!.lng })),
+    );
+    checkinFlags.setVisible(!areaMap && !state.hideAll);
     // The ring takes the colour of the line the arrows follow, so stepping shows which line it is.
     const following = station?.lines.find((l) => l.id === station.following);
     transitLayers.setSelected(areaMap || !station ? undefined : station.props.id, following?.colour);
@@ -1200,11 +1401,12 @@ export function mountApp(root: HTMLElement): AppHandle {
   function marksFor(shown: Place[]): Map<string, Mark> {
     const marks = new Map<string, Mark>();
     const bookmarked = bookmarks.all();
+    const checkedIn = new Set(journal.list("checkin").map((r) => r.placeId));
     const state = filters.get();
     const seekingOpen = state.openNow || state.openAt !== undefined;
     for (const p of shown) {
       const hours = hoursStates && layersWithHours.has(p.layerId) ? (hoursStates.get(p.id) ?? "unknown") : undefined;
-      const mark = markFor({ hours, bookmarked: bookmarked.has(p.id), starred: p.starred, seekingOpen });
+      const mark = markFor({ hours, bookmarked: bookmarked.has(p.id), checkedIn: checkedIn.has(p.id), starred: p.starred, seekingOpen });
       if (mark) marks.set(p.id, mark);
     }
     return marks;
@@ -1353,6 +1555,13 @@ export function mountApp(root: HTMLElement): AppHandle {
   let lastRegion: RegionId = filters.get().region;
 
   bookmarks.subscribe(render);
+  journal.subscribe((kinds) => {
+    if (!kinds.has("checkin")) return;
+    checkinsVersion++;
+    if (checkinSheet.isOpen()) checkinPanel.refresh();
+    refreshJaplan();
+    render();
+  });
   refreshHours(); // a URL with open=1 starts the parser load straight away
 
   // Debug handle beside the map's: inspect panel scroll bookkeeping from the console.

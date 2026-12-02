@@ -21,6 +21,9 @@ export interface DetailHandlers {
   timeZone: string;
   /** Ease the map back to this place (after panning away). */
   onShowOnMap: () => void;
+  /** Your check-ins here, newest first, as "Fri, Dec 18 · 07:41" and the note's first line. */
+  checkins?: { id: string; when: string; note?: string }[];
+  onOpenCheckin?: (id: string) => void;
 }
 
 const FLAG_TEXT = { approximate: "approximate", unverified: "unverified", unknown: "" } as const;
@@ -106,6 +109,36 @@ export function renderDetail(body: HTMLElement, place: Place, layer: LayerConfig
 
   body.append(actions, essentials);
   if (fields.chips.length > 0) body.append(chips);
+
+  // ---- your check-ins here (docs/proposals/check-ins.md): on this phone only ----
+  if (h.checkins && h.checkins.length > 0) {
+    const sec = document.createElement("section");
+    sec.className = "detail-section detail-checkins";
+    const heading = document.createElement("h3");
+    heading.textContent = h.checkins.length === 1 ? "Your check-in" : `Your check-ins (${h.checkins.length})`;
+    const ul = document.createElement("ul");
+    for (const c of h.checkins) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "detail-checkin";
+      const when = document.createElement("span");
+      when.className = "detail-checkin-when";
+      when.textContent = c.when;
+      b.append(when);
+      if (c.note) {
+        const n = document.createElement("span");
+        n.className = "detail-checkin-note";
+        n.textContent = c.note;
+        b.append(n);
+      }
+      b.addEventListener("click", () => h.onOpenCheckin?.(c.id));
+      li.append(b);
+      ul.append(li);
+    }
+    sec.append(heading, ul);
+    body.append(sec);
+  }
 
   // ---- details (full height) ----
   for (const section of fields.details) {

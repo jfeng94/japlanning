@@ -1,0 +1,209 @@
+/**
+ * A check-in's sheet (docs/proposals/check-ins.md): where and when, a
+ * note, and the way on to its place or the map. It opens right after the
+ * flag is tapped, and again from a place's card, a flag on the map or
+ * Japlan. Everything saves as you go; there is no Save button.
+ */
+import { zoneLabel } from "../config/airports.ts";
+import type { Place } from "../data/types.ts";
+import { formatDistance } from "../geo/distance.ts";
+import { placeTitle } from "../journal/checkins.ts";
+import type { CheckinRecord } from "../journal/store.ts";
+import { dayLabel, localAt, parseLocal } from "../plan/time.ts";
+
+/** Where an unlinked check-in without a spot stands with the location. */
+export type Locating = "finding" | "off" | "failed";
+
+export interface CheckinView {
+  record: CheckinRecord;
+  /** Its place, if it's at one that is still listed. */
+  place?: Place;
+  /** The area at its spot ("Gion"), for one away from places. */
+  area?: string;
+  /** The region holding its spot ("Kyoto"). */
+  regionLabel?: string;
+  /** Known places near its spot to link it to, nearest first; only while it has none. */
+  nearby: { place: Place; m: number }[];
+  locating?: Locating;
+}
+
+export interface CheckinSheetHandlers {
+  view(id: string): CheckinView | undefined;
+  onTime(id: string, at: number): void;
+  onNote(id: string, note: string): void;
+  /** Link to a place, or with undefined unlink (back to its spot). */
+  onLink(id: string, placeId: string | undefined): void;
+  /** Ask for the location again ("Use my location"). */
+  onLocate(id: string): void;
+  onDelete(id: string): void;
+  onPlaceCard(placeId: string): void;
+  onShowOnMap(id: string): void;
+}
+
+export interface CheckinSheet {
+  /** Fill the sheet for this check-in. */
+  show(id: string): void;
+  /** Its record changed (a fix arrived, a link): redraw all but what's being typed. */
+  refresh(): void;
+  /** Write a note still waiting on its pause. */
+  flush(): void;
+  /** The check-in on show. */
+  current(): string | undefined;
+}
+
+/** A pause in typing this long saves the note. */
+const NOTE_SAVE_MS = 500;
+
+export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): CheckinSheet {
+  const root = el("div", "checkin");
+  body.append(root);
+
+  const where = el("div", "checkin-where");
+  const whenRow = el("label", "checkin-when");
+  const whenInput = document.createElement("input");
+  whenInput.type = "datetime-local";
+  whenInput.className = "checkin-time";
+  const zone = el("span", "checkin-zone");
+  whenRow.append(el("span", "checkin-label", "When"), whenInput, zone);
+  const noteInput = document.createElement("textarea");
+  noteInput.className = "checkin-note";
+  noteInput.rows = 4;
+  noteInput.placeholder = "A note: what you had, who was there, what to remember";
+  noteInput.setAttribute("aria-label", "Note");
+  const actions = el("div", "checkin-actions");
+  const del = button("checkin-delete", "Delete check-in", () => onDeleteTap());
+  root.append(where, whenRow, noteInput, actions, del);
+
+  let id: string | undefined;
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  let armed: ReturnType<typeof setTimeout> | undefined;
+
+  const flush = () => {
+    if (noteTimer === undefined || id === undefined) return;
+    clearTimeout(noteTimer);
+    noteTimer = undefined;
+    h.onNote(id, noteInput.value);
+  };
+  noteInput.addEventListener("input", () => {
+    if (noteTimer !== undefined) clearTimeout(noteTimer);
+    noteTimer = setTimeout(flush, NOTE_SAVE_MS);
+  });
+  noteInput.addEventListener("blur", flush);
+
+  whenInput.addEventListener("change", () => {
+    const v = id && h.view(id);
+    if (!v || !whenInput.value) return;
+    const t = parseLocal(whenInput.value.replace("T", " ").slice(0, 16), v.record.zone);
+    if (t) h.onTime(v.record.id, t.at);
+  });
+
+  function onDeleteTap(): void {
+    if (id === undefined) return;
+    if (armed === undefined) {
+      // Two taps, so a stray one never loses a note.
+      del.textContent = "Tap again to delete";
+      del.classList.add("is-armed");
+      armed = setTimeout(disarm, 4000);
+      return;
+    }
+    disarm();
+    if (noteTimer !== undefined) clearTimeout(noteTimer);
+    noteTimer = undefined;
+    h.onDelete(id);
+  }
+  function disarm(): void {
+    if (armed !== undefined) clearTimeout(armed);
+    armed = undefined;
+    del.textContent = "Delete check-in";
+    del.classList.remove("is-armed");
+  }
+
+  function refresh(): void {
+    const v = id && h.view(id);
+    if (!v) return;
+    const r = v.record;
+    drawWhere(v);
+
+    const local = localAt(r.at, r.zone);
+    if (document.activeElement !== whenInput) whenInput.value = `${local.date}T${local.time}`;
+    whenInput.setAttribute("aria-label", `When: ${dayLabel(local.date)}, ${local.time}`);
+    zone.textContent = zoneLabel(r.zone);
+    if (document.activeElement !== noteInput && noteTimer === undefined && noteInput.value !== (r.note ?? "")) noteInput.value = r.note ?? "";
+
+    actions.replaceChildren();
+    if (v.place) {
+      const placeId = v.place.id;
+      actions.append(button("checkin-action", "Place card", () => h.onPlaceCard(placeId)));
+    }
+    if (v.place || r.spot) actions.append(button("checkin-action", "Show on map", () => h.onShowOnMap(r.id)));
+  }
+
+  function drawWhere(v: CheckinView): void {
+    const r = v.record;
+    where.replaceChildren();
+    if (v.place) {
+      where.append(el("h3", undefined, placeTitle(v.place)));
+      const sub = [v.place.area, v.regionLabel].filter(Boolean).join(" · ");
+      if (sub) where.append(el("p", "checkin-sub", sub));
+      // Linked from the offer: it can go back to being where you stood.
+      if (r.spot) where.append(button("checkin-unlink", "Not here", () => h.onLink(r.id, undefined)));
+      return;
+    }
+    if (r.placeId) {
+      where.append(el("h3", undefined, "A place no longer listed"));
+      return;
+    }
+    if (r.spot) {
+      where.append(el("h3", undefined, v.area ? `Near ${v.area}` : v.regionLabel ? `In ${v.regionLabel}` : "Where you were"));
+      where.append(el("p", "checkin-sub", `Your location, to about ${formatDistance(r.spot.accuracy) || `${Math.round(r.spot.accuracy)} m`}`));
+      if (v.nearby.length > 0) {
+        const offers = el("div", "checkin-offers");
+        offers.append(el("span", "checkin-label", "At one of these?"));
+        for (const { place, m } of v.nearby) {
+          const b = button("chip checkin-offer", "", () => h.onLink(r.id, place.id));
+          b.append(el("span", undefined, placeTitle(place)), el("span", "checkin-offer-m", formatDistance(m)));
+          b.setAttribute("aria-label", `At ${placeTitle(place)}, ${formatDistance(m)} away`);
+          offers.append(b);
+        }
+        where.append(offers);
+      }
+      return;
+    }
+    where.append(el("h3", undefined, "Where you are"));
+    const line = el("p", "checkin-sub");
+    if (v.locating === "finding") {
+      line.textContent = "Finding your location…";
+      where.append(line);
+      return;
+    }
+    line.textContent = v.locating === "off" ? "Location is off in Settings, so this check-in has no spot yet." : "Couldn't get your location. Saved without a spot.";
+    where.append(line, button("chip checkin-locate", "Use my location", () => h.onLocate(r.id)));
+  }
+
+  return {
+    show(next) {
+      flush();
+      disarm();
+      id = next;
+      noteInput.value = h.view(next)?.record.note ?? "";
+      refresh();
+    },
+    refresh,
+    flush,
+    current: () => id,
+  };
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function button(className: string, text: string, onClick: () => void): HTMLButtonElement {
+  const b = el("button", className, text || undefined);
+  b.type = "button";
+  b.addEventListener("click", onClick);
+  return b;
+}

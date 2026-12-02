@@ -82,10 +82,11 @@ export function pinsToGeoJson(pins: Pin[]): FeatureCollection<Point, PinProperti
   };
 }
 
-/** Draw order on the map layer: bookmarked pins on top, then key branches, then the rest, closed shops underneath. */
+/** Draw order on the map layer: bookmarked and checked-in pins on top, then key branches, then the rest, closed shops underneath. */
 export function pinRank(mark?: Mark): number {
   switch (mark) {
     case "bookmark":
+    case "checkin":
       return 3;
     case "star":
       return 2;
@@ -96,7 +97,7 @@ export function pinRank(mark?: Mark): number {
   }
 }
 
-const MARKS: readonly Mark[] = ["unknown", "closed", "bookmark", "star"];
+const MARKS: readonly Mark[] = ["unknown", "closed", "checkin", "bookmark", "star"];
 
 /** The map image for an (icon, badge) pair; every pin with that pair shares it. */
 export function pinImageId(icon: IconId, mark?: Mark): string {
