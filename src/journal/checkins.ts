@@ -55,11 +55,13 @@ export function placeTitle(p: Pick<Place, "name" | "branch">): string {
 }
 
 /**
- * What a check-in is called in lists and Japlan: its place, else the area
- * at its spot ("Near Gion"), else where it is at all.
+ * What a check-in is called in lists and Japlan: its place, else the name
+ * you gave it, else the area at its spot ("Near Gion"), else where it is
+ * at all.
  */
-export function checkinTitle(c: Pick<CheckinRecord, "placeId" | "spot">, place: Pick<Place, "name" | "branch"> | undefined, area: string | undefined, region: RegionConfig | undefined): string {
+export function checkinTitle(c: Pick<CheckinRecord, "placeId" | "spot" | "name">, place: Pick<Place, "name" | "branch"> | undefined, area: string | undefined, region: RegionConfig | undefined): string {
   if (place) return placeTitle(place);
+  if (c.name) return c.name;
   if (c.placeId) return "A place no longer listed";
   if (area) return `Near ${area}`;
   if (c.spot && region) return `In ${region.label}`;

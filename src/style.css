@@ -2306,6 +2306,36 @@ button {
   font-size: 1.1rem;
 }
 
+/* A check-in's own name, typed over the heading; the placeholder is what it's called otherwise. 16px or more,
+   or iOS zooms the page when the field takes focus. */
+.checkin-name {
+  width: 100%;
+  margin: 0;
+  padding: 0.15rem 0;
+  border: 0;
+  border-bottom: 1px dashed var(--rule);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.checkin-name::placeholder {
+  color: var(--fg);
+  opacity: 0.85;
+}
+
+.checkin-name:focus {
+  outline: none;
+  border-bottom: 1px solid var(--accent);
+}
+
+.checkin-name:focus::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 .checkin-sub {
   margin: 0.2rem 0 0;
   color: var(--muted);

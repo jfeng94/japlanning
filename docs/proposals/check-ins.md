@@ -67,6 +67,13 @@ recover from the white screen (gotcha 15) lost his bookmarks.
    photo picker works in a Home Screen app), or change the time ("I was
    here at lunch"); it saves as you go, and Delete removes it.
 
+**A name of your own** (Jerry, 2026-12-02) for a check-in that isn't at
+a known place: the sheet's heading is a field, with what it would be
+called otherwise ("Near Kiyosumi") as its placeholder. The name is its
+title in Japlan and labels its flag on the map, as a pin's name does;
+clearing it brings the area back. A check-in at a place keeps the
+place's name.
+
 **On a place's card**, its check-ins: "Fri, Dec 18 · 07:41", the note,
 and photo thumbnails that open full-screen. The place's pin gets a small
 mark, as bookmarked ones do.

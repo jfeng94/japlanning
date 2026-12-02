@@ -540,7 +540,7 @@ proposal in `docs/proposals/` before work starts.
   database), which holds the bookmarks too, each change stamped and
   removals kept, so a backup merges back record by record. A checked-in
   place's pin and row wear the flag; a check-in away from places is a
-  flag on the map; Japlan shows them in orange, with a toggle to hide
+  flag on the map and can be given a name of its own; Japlan shows them in orange, with a toggle to hide
   them.
 - **M9. Wide layout.** List beside map on iPad and desktop.
 - **M10. Trip planner** (after the main milestones; icon in

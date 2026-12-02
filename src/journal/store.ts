@@ -43,6 +43,8 @@ export interface CheckinRecord extends Base {
   zone: string;
   placeId?: string;
   spot?: Spot;
+  /** A name of your own for a check-in away from places ("The heron bridge"); a place's name wins. */
+  name?: string;
   note?: string;
   /** Epoch ms when it was made. */
   createdAt: number;
@@ -88,6 +90,7 @@ const VALID: Record<RecordKind, (r: Record<string, unknown>) => boolean> = {
     r.zone !== "" &&
     (r.placeId === undefined || typeof r.placeId === "string") &&
     (r.note === undefined || typeof r.note === "string") &&
+    (r.name === undefined || typeof r.name === "string") &&
     (r.spot === undefined || isSpot(r.spot)),
   photo: (r) =>
     typeof r.checkinId === "string" &&

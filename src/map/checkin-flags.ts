@@ -1,5 +1,6 @@
 import type { FeatureCollection } from "geojson";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import { pinLabelMinZoom } from "../config/map.ts";
 import flagIcon from "../ui/icons/checkin.webp";
 import type { MapView } from "./map.ts";
 
@@ -13,6 +14,8 @@ export interface FlagPoint {
   id: string;
   lat: number;
   lng: number;
+  /** The name you gave it, shown under the flag as a pin's is under the pin. */
+  name?: string;
 }
 
 export interface CheckinFlags {
@@ -37,7 +40,7 @@ export function createCheckinFlags(view: MapView): CheckinFlags {
 
   const data = (): FeatureCollection => ({
     type: "FeatureCollection",
-    features: flags.map((f) => ({ type: "Feature", properties: { id: f.id }, geometry: { type: "Point", coordinates: [f.lng, f.lat] } })),
+    features: flags.map((f) => ({ type: "Feature", properties: { id: f.id, name: f.name ?? "" }, geometry: { type: "Point", coordinates: [f.lng, f.lat] } })),
   });
   // Decoded once; WebKit decodes WebP into an ImageBitmap since iOS 14.
   const loadArt = () =>
@@ -55,6 +58,25 @@ export function createCheckinFlags(view: MapView): CheckinFlags {
       if (!bitmap || !m.getSource(SOURCE)) return;
       if (!m.hasImage(IMAGE)) m.addImage(IMAGE, bitmap, { pixelRatio: bitmap.width / FLAG_PX });
       if (m.getLayer(SOURCE)) return;
+      const css = getComputedStyle(document.documentElement);
+      m.addLayer({
+        id: `${SOURCE}-name`,
+        type: "symbol",
+        source: SOURCE,
+        minzoom: pinLabelMinZoom(),
+        layout: {
+          "text-field": ["get", "name"],
+          "text-font": ["Noto Sans Medium"],
+          "text-size": 11.5,
+          // Under the spot, where the flag's foot stands.
+          "text-anchor": "top",
+          "text-offset": [0, 0.3],
+          "text-max-width": 12,
+          "text-optional": true,
+          visibility: visible ? "visible" : "none",
+        },
+        paint: { "text-color": css.getPropertyValue("--fg").trim(), "text-halo-color": css.getPropertyValue("--bg-raised").trim(), "text-halo-width": 1.5, "text-halo-blur": 0.5 },
+      });
       m.addLayer({
         id: SOURCE,
         type: "symbol",
@@ -80,7 +102,7 @@ export function createCheckinFlags(view: MapView): CheckinFlags {
     setVisible(on) {
       if (on === visible) return;
       visible = on;
-      if (view.map.getLayer(SOURCE)) view.map.setLayoutProperty(SOURCE, "visibility", on ? "visible" : "none");
+      for (const id of [SOURCE, `${SOURCE}-name`]) if (view.map.getLayer(id)) view.map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
     },
     flagAt(point, slop) {
       const m = view.map;

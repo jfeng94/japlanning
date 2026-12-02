@@ -279,6 +279,7 @@ export function mountApp(root: HTMLElement): AppHandle {
     view: checkinView,
     onTime: (id, at) => updateCheckin(id, { at }),
     onNote: (id, text) => updateCheckin(id, { note: text.trim() === "" ? undefined : text }),
+    onName: (id, text) => updateCheckin(id, { name: text.trim() === "" ? undefined : text.trim() }),
     onLink(id, placeId) {
       const place = placeId ? places.find((p) => p.id === placeId) : undefined;
       const spot = journal.get("checkin", id)?.spot;
@@ -1495,7 +1496,7 @@ export function mountApp(root: HTMLElement): AppHandle {
       journal
         .list("checkin")
         .filter((r) => !r.placeId && r.spot)
-        .map((r) => ({ id: r.id, lat: r.spot!.lat, lng: r.spot!.lng })),
+        .map((r) => ({ id: r.id, lat: r.spot!.lat, lng: r.spot!.lng, ...(r.name ? { name: r.name } : {}) })),
     );
     checkinFlags.setVisible(!areaMap && !state.hideAll);
     // The ring takes the colour of the line the arrows follow, so stepping shows which line it is.

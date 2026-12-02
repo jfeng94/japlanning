@@ -35,6 +35,8 @@ export interface CheckinSheetHandlers {
   view(id: string): CheckinView | undefined;
   onTime(id: string, at: number): void;
   onNote(id: string, note: string): void;
+  /** A name for a check-in away from places; empty clears it. */
+  onName(id: string, name: string): void;
   /** Link to a place, or with undefined unlink (back to its spot). */
   onLink(id: string, placeId: string | undefined): void;
   /** Ask for the location again ("Use my location"). */
@@ -60,14 +62,54 @@ export interface CheckinSheet {
   current(): string | undefined;
 }
 
-/** A pause in typing this long saves the note. */
-const NOTE_SAVE_MS = 500;
+/** A pause in typing this long saves the note or the name. */
+const SAVE_MS = 500;
+
+/** Save a field as it's typed: after a pause, and when it loses focus. */
+function autosave(input: HTMLInputElement | HTMLTextAreaElement, save: (value: string) => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    timer = undefined;
+    save(input.value);
+  };
+  input.addEventListener("input", () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = setTimeout(flush, SAVE_MS);
+  });
+  input.addEventListener("blur", flush);
+  return {
+    flush,
+    cancel() {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+    },
+    /** Typed but not saved yet: the record's copy is behind the field. */
+    pending: () => timer !== undefined,
+  };
+}
 
 export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): CheckinSheet {
   const root = el("div", "checkin");
   body.append(root);
 
+  // Where: a place's name, or for a check-in away from places a name of your own, typed over the heading
+  // (Jerry, 2026-12-02); its placeholder is what it's called otherwise ("Near Kiyosumi"). Built once and only
+  // shown or hidden, so a save while typing never replaces the field under the thumb.
   const where = el("div", "checkin-where");
+  const heading = el("h3");
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.className = "checkin-name";
+  nameInput.maxLength = 80;
+  nameInput.enterKeyHint = "done";
+  nameInput.setAttribute("aria-label", "Name this check-in");
+  nameInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") nameInput.blur();
+  });
+  const whereInfo = el("div", "checkin-where-info");
+  where.append(heading, nameInput, whereInfo);
   const whenRow = el("label", "checkin-when");
   const whenInput = document.createElement("input");
   whenInput.type = "datetime-local";
@@ -111,20 +153,14 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
   let thumbsKey = "";
 
   let id: string | undefined;
-  let noteTimer: ReturnType<typeof setTimeout> | undefined;
   let armed: ReturnType<typeof setTimeout> | undefined;
 
+  const note = autosave(noteInput, (value) => id !== undefined && h.onNote(id, value));
+  const name = autosave(nameInput, (value) => id !== undefined && h.onName(id, value));
   const flush = () => {
-    if (noteTimer === undefined || id === undefined) return;
-    clearTimeout(noteTimer);
-    noteTimer = undefined;
-    h.onNote(id, noteInput.value);
+    note.flush();
+    name.flush();
   };
-  noteInput.addEventListener("input", () => {
-    if (noteTimer !== undefined) clearTimeout(noteTimer);
-    noteTimer = setTimeout(flush, NOTE_SAVE_MS);
-  });
-  noteInput.addEventListener("blur", flush);
 
   whenInput.addEventListener("change", () => {
     const v = id && h.view(id);
@@ -143,8 +179,8 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
       return;
     }
     disarm();
-    if (noteTimer !== undefined) clearTimeout(noteTimer);
-    noteTimer = undefined;
+    note.cancel();
+    name.cancel();
     h.onDelete(id);
   }
   function disarm(): void {
@@ -164,7 +200,7 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
     if (document.activeElement !== whenInput) whenInput.value = `${local.date}T${local.time}`;
     whenInput.setAttribute("aria-label", `When: ${dayLabel(local.date)}, ${local.time}`);
     zone.textContent = zoneLabel(r.zone);
-    if (document.activeElement !== noteInput && noteTimer === undefined && noteInput.value !== (r.note ?? "")) noteInput.value = r.note ?? "";
+    if (document.activeElement !== noteInput && !note.pending() && noteInput.value !== (r.note ?? "")) noteInput.value = r.note ?? "";
     drawThumbs(v);
 
     actions.replaceChildren();
@@ -197,9 +233,18 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
 
   function drawWhere(v: CheckinView): void {
     const r = v.record;
+    const where = whereInfo;
     where.replaceChildren();
+    // A place's check-in has the place's name; any other can be named.
+    const named = !r.placeId;
+    heading.hidden = named;
+    nameInput.hidden = !named;
+    if (named) {
+      nameInput.placeholder = v.area ? `Near ${v.area}` : v.regionLabel ? `In ${v.regionLabel}` : r.spot ? "Where you were" : "Where you are";
+      if (document.activeElement !== nameInput && !name.pending() && nameInput.value !== (r.name ?? "")) nameInput.value = r.name ?? "";
+    }
     if (v.place) {
-      where.append(el("h3", undefined, placeTitle(v.place)));
+      heading.textContent = placeTitle(v.place);
       const sub = [v.place.area, v.regionLabel].filter(Boolean).join(" · ");
       if (sub) where.append(el("p", "checkin-sub", sub));
       // Linked from the offer: it can go back to being where you stood.
@@ -207,12 +252,12 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
       return;
     }
     if (r.placeId) {
-      where.append(el("h3", undefined, "A place no longer listed"));
+      heading.textContent = "A place no longer listed";
       return;
     }
     if (r.spot) {
-      where.append(el("h3", undefined, v.area ? `Near ${v.area}` : v.regionLabel ? `In ${v.regionLabel}` : "Where you were"));
-      where.append(el("p", "checkin-sub", `Your location, to about ${formatDistance(r.spot.accuracy) || `${Math.round(r.spot.accuracy)} m`}`));
+      const sub = [r.name && v.area ? `Near ${v.area}` : undefined, `your location to about ${formatDistance(r.spot.accuracy) || `${Math.round(r.spot.accuracy)} m`}`].filter(Boolean).join(" · ");
+      where.append(el("p", "checkin-sub", sub.charAt(0).toUpperCase() + sub.slice(1)));
       if (v.nearby.length > 0) {
         const offers = el("div", "checkin-offers");
         offers.append(el("span", "checkin-label", "At one of these?"));
@@ -226,7 +271,6 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
       }
       return;
     }
-    where.append(el("h3", undefined, "Where you are"));
     const line = el("p", "checkin-sub");
     if (v.locating === "finding") {
       line.textContent = "Finding your location…";
@@ -244,6 +288,7 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
       id = next;
       thumbsKey = "";
       noteInput.value = h.view(next)?.record.note ?? "";
+      nameInput.value = h.view(next)?.record.name ?? "";
       refresh();
     },
     refresh,

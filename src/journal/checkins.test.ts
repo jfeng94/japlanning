@@ -39,6 +39,8 @@ describe("check-ins", () => {
     expect(checkinTitle({ placeId: "food:162" }, p, undefined, undefined)).toBe("Choshoku Kishin · Kyoto");
     expect(checkinTitle({ placeId: "food:9999" }, undefined, undefined, undefined)).toBe("A place no longer listed");
     expect(checkinTitle({ spot: { lat: 35, lng: 135.7, accuracy: 5 } }, undefined, "Gion", kyoto)).toBe("Near Gion");
+    expect(checkinTitle({ spot: { lat: 35, lng: 135.7, accuracy: 5 }, name: "Shirakawa footbridge" }, undefined, "Gion", kyoto)).toBe("Shirakawa footbridge");
+    expect(checkinTitle({ placeId: "food:162", name: "breakfast" }, p, undefined, undefined)).toBe("Choshoku Kishin · Kyoto");
     expect(checkinTitle({ spot: { lat: 35, lng: 135.7, accuracy: 5 } }, undefined, undefined, kyoto)).toBe("In Kyoto");
     expect(checkinTitle({}, undefined, undefined, undefined)).toBe("Checked in");
   });
