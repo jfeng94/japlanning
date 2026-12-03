@@ -31,7 +31,8 @@ const FOOD_KINDS: Record<string, string[]> = {
   Rice: ["Rice", "Kamameshi", "Donabe rice", "Fukagawa-meshi", "Chagayu", "Teishoku"],
   Onigiri: ["Onigiri"],
   Donburi: ["Donburi", "Oyakodon", "Kaisendon"],
-  Sushi: ["Kakinoha-zushi"],
+  // Edomae sushi (2026-12-03): Sushi Eto in Ginza, a reservation on Jerry's trip.
+  Sushi: ["Kakinoha-zushi", "Edomae sushi"],
   Pickles: ["Tsukemono"],
   Fruit: ["Fruit parlor", "Fruit sando", "Parfait", "Strawberries"],
   // New York (2026-11-16): Torrisi.

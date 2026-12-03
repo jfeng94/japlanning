@@ -43,7 +43,7 @@ describe("time", () => {
 });
 
 describe("the data files", () => {
-  it("parse with no warnings: Jerry's two flights, ten plans, four hotel stays", () => {
+  it("parse with no warnings: Jerry's two flights, eleven plans, four hotel stays", () => {
     const f = parseFlights(read("flights.csv"));
     const p = parsePlans(read("plans.csv"), places);
     const s = staysFrom(places);
@@ -51,7 +51,7 @@ describe("the data files", () => {
     expect(f.flights.map((x) => `${x.flight} ${x.from}-${x.to}`)).toEqual(["ZG025 SFO-NRT", "ZG026 NRT-SFO"]);
     expect(f.flights.map((x) => durationLabel(x.arrives.at - x.departs.at))).toEqual(["11 h 20 min", "9 h 10 min"]);
     expect(flightName(f.flights[0]!)).toBe("ZIPAIR ZG025");
-    expect(p.plans).toHaveLength(10);
+    expect(p.plans).toHaveLength(11);
     expect(s.stays.map((x) => x.placeId)).toEqual(["lodging:3", "lodging:4", "lodging:5", "lodging:6"]);
   });
 });
@@ -154,7 +154,7 @@ describe("the itinerary (docs/proposals/m8b-day-timetable.md)", () => {
   });
 
   it("the takkyubin sends sit at their hotels, before the bags must go", () => {
-    expect(grid("2026-12-15")).toEqual(["09:00 Ship suitcases to Kyoto (takkyubin)", "15:00 Koffee Mameya Kakeru"]);
+    expect(grid("2026-12-15")).toEqual(["09:00 Ship suitcases to Kyoto (takkyubin)", "15:00 Koffee Mameya Kakeru", "20:00 Sushi Eto"]);
     expect(grid("2026-12-20")).toEqual(["10:00 Ship suitcases to lyf Ginza (takkyubin)", "11:00 Check out · Wayfarer Hotel · Shijo", "15:00 Check in · Mizunoto"]);
   });
 
