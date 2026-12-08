@@ -34,6 +34,8 @@ const FOOD_KINDS: Record<string, string[]> = {
   // Edomae sushi (2026-12-03): Sushi Eto in Ginza, a reservation on Jerry's trip.
   Sushi: ["Kakinoha-zushi", "Edomae sushi"],
   Pickles: ["Tsukemono"],
+  // Tokyo (2026-12-08): Sano Miso in Kameido, a miso shop beside the pickle shops.
+  Miso: ["Miso"],
   Fruit: ["Fruit parlor", "Fruit sando", "Parfait", "Strawberries"],
   // New York (2026-11-16): Torrisi.
   Italian: ["Italian"],
