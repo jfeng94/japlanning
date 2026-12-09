@@ -1,6 +1,6 @@
 import type { AreaColour, RegionColours } from "../config/area-colors.ts";
 import { iconAssetUrl, isIconId } from "../config/icons.ts";
-import type { AreaIndex } from "../data/areas.ts";
+import type { AreaChip, AreaIndex } from "../data/areas.ts";
 import type { LayerConfig } from "../data/types.ts";
 import { areaLook } from "../filter/apply.ts";
 import { categoriesOf, type FilterAction, type FilterState } from "../filter/state.ts";
@@ -87,6 +87,11 @@ function clearRow(page: FilterPage, ctx: PageContext, lead?: HTMLElement, select
   const wrap = document.createElement("div");
   wrap.className = "page-top";
   if (lead) wrap.append(lead);
+  wrap.append(clearButton(page, ctx, selectAll));
+  return wrap;
+}
+
+function clearButton(page: FilterPage, ctx: PageContext, selectAll?: () => void): HTMLButtonElement {
   const clear = document.createElement("button");
   clear.type = "button";
   clear.className = "page-clear";
@@ -100,8 +105,94 @@ function clearRow(page: FilterPage, ctx: PageContext, lead?: HTMLElement, select
     clear.setAttribute("aria-label", `Clear ${PAGE_TITLES[page]}`);
     clear.addEventListener("click", ctx.onClear);
   }
-  wrap.append(clear);
-  return wrap;
+  return clear;
+}
+
+/** At or above this many chips, the Area page offers its search (Tokyo has about 90, Kyoto about 30). */
+const SEARCH_FROM = 10;
+
+/** Lower case, no accents, spaces or punctuation: "Okazaki · Nanzenji" and "nanzenji" meet. */
+function fold(text: string): string {
+  return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/**
+ * Whether an area chip answers the Area page's search (Jerry, 2026-12-09):
+ * its name, any raw area merged into it ("Shijo-Karasuma" finds Karasuma),
+ * its ward as the addresses write it (下京区), or its section's heading
+ * ("Higashiyama" shows that whole section).
+ */
+export function areaMatches(query: string, chip: Pick<AreaChip, "label" | "members" | "ward">, sectionLabel?: string): boolean {
+  const q = fold(query);
+  if (q === "") return true;
+  return [chip.label, ...chip.members, chip.ward, sectionLabel ?? ""].some((t) => fold(t).includes(q));
+}
+
+/**
+ * The Area page's search field and the list it narrows, built once per
+ * page body and kept across the page's redraws (every tap, every location
+ * fix), so typing never loses focus or its text.
+ */
+interface AreaSearch {
+  top: HTMLElement;
+  input: HTMLInputElement;
+  list: HTMLElement;
+  empty: HTMLElement;
+  sections: { heading?: HTMLElement; row: HTMLElement; chips: { el: HTMLElement; chip: AreaChip }[]; label?: string }[];
+}
+const areaSearches = new WeakMap<HTMLElement, AreaSearch>();
+
+function areaSearch(body: HTMLElement): AreaSearch {
+  let s = areaSearches.get(body);
+  if (!s) {
+    const top = document.createElement("div");
+    top.className = "page-top has-search";
+    const input = document.createElement("input");
+    input.type = "search";
+    input.className = "search area-search";
+    input.placeholder = "Find an area";
+    input.autocomplete = "off";
+    input.enterKeyHint = "search";
+    input.setAttribute("aria-label", "Find an area");
+    const list = document.createElement("div");
+    const empty = document.createElement("p");
+    empty.className = "note area-none";
+    top.append(input);
+    const made: AreaSearch = { top, input, list, empty, sections: [] };
+    input.addEventListener("input", () => narrow(made));
+    // Return closes the keyboard and keeps the query, as in the main search.
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") input.blur();
+    });
+    areaSearches.set(body, made);
+    s = made;
+  }
+  return s;
+}
+
+/** Empty the Area page's search, so the page opens on every area (the app calls it when the page opens). */
+export function resetAreaSearch(body: HTMLElement): void {
+  const s = areaSearches.get(body);
+  if (s) s.input.value = "";
+}
+
+/** Hide the chips the query doesn't find, and a section with none left. */
+function narrow(s: AreaSearch): void {
+  const query = s.input.value;
+  let shown = 0;
+  for (const sec of s.sections) {
+    let any = false;
+    for (const { el, chip } of sec.chips) {
+      const on = areaMatches(query, chip, sec.label);
+      el.hidden = !on;
+      if (on) any = true;
+      if (on) shown++;
+    }
+    sec.row.hidden = !any;
+    if (sec.heading) sec.heading.hidden = !any;
+  }
+  s.empty.hidden = shown > 0;
+  s.empty.textContent = shown > 0 ? "" : `No area matches “${query.trim()}”.`;
 }
 
 /** Show only (each one on narrows the results), then Category. */
@@ -153,8 +244,21 @@ export function renderFiltersPage(body: HTMLElement, state: FilterState, ctx: Pa
  * picked, hatched (and marked ∗) when added by + Adjacent.
  */
 export function renderAreaPage(body: HTMLElement, state: FilterState, ctx: PageContext): void {
-  body.replaceChildren(clearRow("area", ctx));
   const { areas, dispatch } = ctx;
+  const search = areaSearch(body);
+  // Coming back to the page (it shares its body with Filters): start with every area showing.
+  if (search.top.parentElement !== body) {
+    search.input.value = "";
+    body.replaceChildren(search.top, search.list);
+  }
+  // Only Clear is redrawn in the top row; the field stays where the finger is.
+  for (const child of [...search.top.children]) if (child !== search.input) child.remove();
+  search.top.append(clearButton("area", ctx));
+  search.input.hidden = areas.chips.length < SEARCH_FROM;
+  search.top.classList.toggle("has-search", !search.input.hidden);
+  search.sections = [];
+  const list = search.list;
+  list.replaceChildren();
   const lookOpts = { hereGroup: ctx.here?.group, areas };
   const colourOf = (label: string | undefined): AreaColour | undefined => (label === undefined ? undefined : ctx.colours?.chips.get(label));
 
@@ -164,10 +268,11 @@ export function renderAreaPage(body: HTMLElement, state: FilterState, ctx: PageC
     top.push(tint(chip(ctx.here.label, { pressed: state.here, className: "here-chip", onClick: () => ctx.onHere(!state.here) }), colourOf(ctx.here.group)));
   }
   top.push(chip("+ Adjacent", { pressed: state.adjacent, onClick: () => dispatch({ type: "setAdjacent", value: !state.adjacent }) }));
-  body.append(row(top, "area-tools"));
+  list.append(row(top, "area-tools"));
 
   for (const s of areas.sections) {
     const labels = s.chips.map((c) => c.label);
+    let headingEl: HTMLElement | undefined;
     if (s.label) {
       const all = labels.every((l) => state.areas.has(l));
       const heading = document.createElement("button");
@@ -184,23 +289,25 @@ export function renderAreaPage(body: HTMLElement, state: FilterState, ctx: PageC
       heading.setAttribute("aria-pressed", String(all));
       heading.setAttribute("aria-label", `${all ? "Clear" : "Pick"} every area in ${s.label}`);
       heading.addEventListener("click", () => dispatch({ type: "setAreas", areas: labels, on: !all }));
-      body.append(heading);
+      list.append(heading);
+      headingEl = heading;
     }
-    body.append(
-      row(
-        s.chips.map((c) => {
-          const look = areaLook(state, c.label, lookOpts);
-          const b = chip(look === "added" ? `∗ ${c.label}` : c.label, {
-            pressed: look === "picked",
-            ...(look === "added" ? { className: "is-added" } : {}),
-            onClick: () => ctx.onAreaTap(c.label),
-          });
-          if (look === "added") b.setAttribute("aria-label", `${c.label}, added by + Adjacent`);
-          return tint(b, colourOf(c.label));
-        }),
-      ),
-    );
+    const chips = s.chips.map((c) => {
+      const look = areaLook(state, c.label, lookOpts);
+      const b = chip(look === "added" ? `∗ ${c.label}` : c.label, {
+        pressed: look === "picked",
+        ...(look === "added" ? { className: "is-added" } : {}),
+        onClick: () => ctx.onAreaTap(c.label),
+      });
+      if (look === "added") b.setAttribute("aria-label", `${c.label}, added by + Adjacent`);
+      return { el: tint(b, colourOf(c.label)), chip: c };
+    });
+    const r = row(chips.map((c) => c.el));
+    list.append(r);
+    search.sections.push({ ...(headingEl ? { heading: headingEl } : {}), row: r, chips, ...(s.label ? { label: s.label } : {}) });
   }
+  list.append(search.empty);
+  narrow(search);
 }
 
 /**

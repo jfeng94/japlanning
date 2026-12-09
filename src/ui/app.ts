@@ -57,7 +57,7 @@ import { mountFpsMeter } from "./fps-meter.ts";
 import { chip } from "./chips.ts";
 import { renderDetail, renderDetailStrip } from "./detail.ts";
 import { mountDiagnostics } from "./diagnostics.ts";
-import { renderAreaPage, renderFiltersPage, renderPageStrip, type FilterPage, type PageContext, type PositionChip } from "./filter-pages.ts";
+import { renderAreaPage, renderFiltersPage, renderPageStrip, resetAreaSearch, type FilterPage, type PageContext, type PositionChip } from "./filter-pages.ts";
 import { renderFilterSummary } from "./filter-summary.ts";
 import { CHEVRON_LEFT, mountHeader, SEARCH_ICON } from "./header.ts";
 import areaIcon from "./icons/area.webp";
@@ -1323,6 +1323,8 @@ export function mountApp(root: HTMLElement): AppHandle {
   /** A page opens at Half over the list or the card, sharing the card's one history entry. */
   function openPage(target: FilterPage): void {
     beforePage = { height: panel.getHeight() };
+    // Each visit to the Area page starts with every area showing, not last time's search.
+    if (target === "area") resetAreaSearch(pageBody);
     const st = history.state as HistoryState;
     const ours = st?.[SELECTED_PARAM] !== undefined && st[SELECTED_PARAM] === ui.get().selectedId;
     if (ours) history.replaceState({ ...st, p: target }, "", location.href);

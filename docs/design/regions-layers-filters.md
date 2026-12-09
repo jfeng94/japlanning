@@ -26,7 +26,13 @@ region has:
   under headings on the Area page. Each section has a hue, and each of
   its chips a shade of it, shared by the chip and its shape on the map
   (`src/config/area-colors.ts`); a region without sections gives each
-  chip a rainbow hue of its own.
+  chip a rainbow hue of its own. A region with ten or more chips gets a
+  search field at the top of the Area page (Jerry, 2026-12-09): it
+  narrows the chips to those whose name, merged raw areas, ward (下京区)
+  or section heading holds the text, ignoring case, accents and
+  punctuation, and hides a section left empty. It only narrows the list,
+  never the selection or the map, survives the page's redraws while
+  typing, and starts empty each time the page opens.
 
 Offline basemaps are downloaded per region on demand from Settings →
 Offline, each with its own status (not on this device, downloading,
