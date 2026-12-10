@@ -8,7 +8,7 @@ import { createIdbJournalStorage, createJournal, type CheckinRecord, type PhotoR
 import { checkinTitle, FRESH_FIX_MS, newCheckinId, noteLine, phoneZone, placesNear, regionAt } from "../journal/checkins.ts";
 import { createCheckinFlags } from "../map/checkin-flags.ts";
 import { mountCheckinSheet, type CheckinView, type Locating } from "./checkin-sheet.ts";
-import { createIdbPhotoBlobs, photoFileName, preparePhoto } from "../journal/photos.ts";
+import { createIdbPhotoBlobs, orphanPhotos, photoFileName, preparePhoto } from "../journal/photos.ts";
 import { createBackupSection } from "./backup-section.ts";
 import { readExifGps } from "../journal/exif.ts";
 import { mountPhotoViewer } from "./photo-viewer.ts";
@@ -275,8 +275,37 @@ export function mountApp(root: HTMLElement): AppHandle {
   let checkinsVersion = 0;
   /** Where each check-in without a spot stands with the location, while this session lasts. */
   const locating = new Map<string, Locating>();
-  const checkinSheet = createSheet(root, "Check-in", undefined, () => checkinPanel.flush());
+  /**
+   * A check-in made with the flag and not saved yet (Jerry, 2026-12-10:
+   * "checking in should require a save"). It lives here, with its photos'
+   * records, until Save puts them in the journal; closing the sheet throws
+   * it away. Its photos' copies are stored as they're added (they're big),
+   * and deleted with the draft.
+   */
+  let draft: { checkin: CheckinRecord; photos: PhotoRecord[] } | undefined;
+  const isDraft = (id: string) => draft?.checkin.id === id;
+  /** A check-in, saved or the draft. */
+  const getCheckin = (id: string): CheckinRecord | undefined => (isDraft(id) ? draft!.checkin : journal.get("checkin", id));
+  /** A photo's record, saved or in the draft. */
+  const getPhoto = (id: string): PhotoRecord | undefined => draft?.photos.find((p) => p.id === id) ?? journal.get("photo", id);
+
+  const checkinSheet = createSheet(root, "Check-in", undefined, () => {
+    checkinPanel.flush();
+    // Closed with nothing worth asking about (the guard let it go): the draft goes.
+    if (draft) discardDraft();
+  });
   checkinSheet.body.parentElement!.classList.add("checkin-sheet");
+  // Closing a draft that holds a note, a name or photos asks first.
+  checkinSheet.setCloseGuard(() => {
+    checkinPanel.flush();
+    const d = draft;
+    if (!d || (!d.checkin.note && !d.checkin.name && d.photos.length === 0 && (adding.get(d.checkin.id) ?? 0) === 0)) return true;
+    checkinPanel.askDiscard(() => {
+      discardDraft();
+      checkinSheet.close();
+    });
+    return false;
+  });
   const checkinPanel = mountCheckinSheet(checkinSheet.body, {
     view: checkinView,
     onTime: (id, at) => updateCheckin(id, { at }),
@@ -284,10 +313,21 @@ export function mountApp(root: HTMLElement): AppHandle {
     onName: (id, text) => updateCheckin(id, { name: text.trim() === "" ? undefined : text.trim() }),
     onLink(id, placeId) {
       const place = placeId ? places.find((p) => p.id === placeId) : undefined;
-      const spot = journal.get("checkin", id)?.spot;
+      const spot = getCheckin(id)?.spot;
       updateCheckin(id, place ? { placeId: place.id, zone: zoneOf(place) } : { placeId: undefined, zone: spotZone(spot) });
     },
     onLocate: (id) => locateCheckin(id, true),
+    onSave(id) {
+      const d = draft;
+      if (!d || d.checkin.id !== id) return;
+      draft = undefined;
+      const { changedAt: _c, ...checkin } = d.checkin;
+      journal.put(checkin);
+      for (const { changedAt: _p, ...photo } of d.photos) journal.put(photo);
+      checkinSheet.close();
+      const place = checkin.placeId ? places.find((p) => p.id === checkin.placeId) : undefined;
+      showToast(place ? `Checked in at ${place.name}` : "Checked in");
+    },
     onDelete(id) {
       for (const photoId of photosOf(id)) deletePhoto(photoId);
       journal.remove("checkin", id);
@@ -305,7 +345,7 @@ export function mountApp(root: HTMLElement): AppHandle {
       openPlaceById(placeId);
     },
     onShowOnMap(id) {
-      const r = journal.get("checkin", id);
+      const r = getCheckin(id);
       checkinSheet.close();
       if (!r) return;
       const place = r.placeId ? places.find((p) => p.id === r.placeId) : undefined;
@@ -337,7 +377,7 @@ export function mountApp(root: HTMLElement): AppHandle {
   const photoViewer = mountPhotoViewer(root, {
     load: (id, variant) => photoBlobs.get(id, variant),
     fileName(id) {
-      const p = journal.get("photo", id);
+      const p = getPhoto(id);
       return p ? photoName(p) : `japlan-${id}.jpg`;
     },
     onDelete(id) {
@@ -346,13 +386,20 @@ export function mountApp(root: HTMLElement): AppHandle {
     },
   });
 
-  /** A check-in's live photos' ids, in the order they were added. */
+  /** A check-in's live photos' ids (the draft's, for the draft), in the order they were added. */
   function photosOf(checkinId: string): string[] {
-    return journal
-      .list("photo")
-      .filter((p) => p.checkinId === checkinId)
+    return (isDraft(checkinId) ? draft!.photos : journal.list("photo").filter((p) => p.checkinId === checkinId))
+      .slice()
       .sort((a, b) => a.addedAt - b.addedAt || a.id.localeCompare(b.id))
       .map((p) => p.id);
+  }
+
+  /** Throw the draft away, with its photos' stored copies. */
+  function discardDraft(): void {
+    const d = draft;
+    draft = undefined;
+    if (!d) return;
+    for (const p of d.photos) dropPhotoCopies(p.id);
   }
 
   function thumbUrl(photoId: string): Promise<string | undefined> {
@@ -371,9 +418,19 @@ export function mountApp(root: HTMLElement): AppHandle {
 
   /** A photo's name outside the app: its check-in's local date and time, and a short id. */
   function photoName(p: PhotoRecord): string {
-    const c = journal.get("checkin", p.checkinId) ?? journal.dump().find((r) => r.kind === "checkin" && r.id === p.checkinId);
+    const c = getCheckin(p.checkinId) ?? journal.dump().find((r) => r.kind === "checkin" && r.id === p.checkinId);
     return c && c.kind === "checkin" && !c.deleted ? photoFileName(p.id, c.at, c.zone, p.type) : photoFileName(p.id, p.addedAt, phoneZone(), p.type);
   }
+
+  // Copies of photos from a draft the app closed on (never saved or thrown away) are deleted at launch. Only once the
+  // journal has loaded something: a failed load is empty, and must never read as "no photo is known".
+  void journal.ready.then(async () => {
+    const records = journal.dump();
+    if (records.length === 0) return;
+    const known = new Set(records.filter((r) => r.kind === "photo").map((r) => r.id));
+    for (const p of draft?.photos ?? []) known.add(p.id);
+    for (const id of orphanPhotos(await photoBlobs.ids(), known)) await photoBlobs.remove(id);
+  }).catch((e: unknown) => console.warn("photo cleanup failed", e));
 
   // Settings → Backup (step 4): to Files through the share sheet, and back.
   const backupSection = createBackupSection({
@@ -390,7 +447,16 @@ export function mountApp(root: HTMLElement): AppHandle {
   });
 
   function deletePhoto(photoId: string): void {
-    journal.remove("photo", photoId);
+    if (draft?.photos.some((p) => p.id === photoId)) {
+      draft.photos = draft.photos.filter((p) => p.id !== photoId);
+      checkinPanel.refresh();
+    } else {
+      journal.remove("photo", photoId);
+    }
+    dropPhotoCopies(photoId);
+  }
+
+  function dropPhotoCopies(photoId: string): void {
     void photoBlobs.remove(photoId).catch((e: unknown) => console.warn("photo delete failed", e));
     void thumbUrls.get(photoId)?.then((u) => u && URL.revokeObjectURL(u));
     thumbUrls.delete(photoId);
@@ -414,8 +480,8 @@ export function mountApp(root: HTMLElement): AppHandle {
         await photoBlobs.put(id, "full", prepared.full);
         await photoBlobs.put(id, "display", prepared.display);
         await photoBlobs.put(id, "thumb", prepared.thumb);
-        journal.put({
-          kind: "photo",
+        const photo = {
+          kind: "photo" as const,
           id,
           checkinId,
           addedAt: Date.now(),
@@ -425,7 +491,11 @@ export function mountApp(root: HTMLElement): AppHandle {
           type: prepared.full.type || "image/jpeg",
           bytes: prepared.full.size + prepared.display.size + prepared.thumb.size,
           ...(gps ? { spot: { lat: gps.lat, lng: gps.lng, accuracy: Math.round(gps.accuracy ?? 20) } } : {}),
-        });
+        };
+        if (isDraft(checkinId)) draft!.photos.push({ ...photo, changedAt: Date.now() });
+        else if (journal.get("checkin", checkinId)) journal.put(photo);
+        // The draft was thrown away while this one was being shrunk: its copies go too.
+        else dropPhotoCopies(id);
         if (source === "camera") {
           spotForPhoto(id);
           offerSaveToPhotos(prepared.full, id);
@@ -447,7 +517,7 @@ export function mountApp(root: HTMLElement): AppHandle {
    * the toast's tap opens the share sheet, whose Save Image does it.
    */
   function offerSaveToPhotos(full: Blob, photoId: string): void {
-    const p = journal.get("photo", photoId);
+    const p = getPhoto(photoId);
     if (!p || typeof navigator.canShare !== "function") return;
     const file = new File([full], photoName(p), { type: full.type || "image/jpeg" });
     if (!navigator.canShare({ files: [file] })) return;
@@ -460,9 +530,11 @@ export function mountApp(root: HTMLElement): AppHandle {
   function spotForPhoto(photoId: string): void {
     const apply = (p: Spot) => {
       const spot = { lat: p.lat, lng: p.lng, accuracy: Math.round(p.accuracy) };
-      const photo = journal.patch("photo", photoId, { spot });
+      const inDraft = draft?.photos.find((x) => x.id === photoId);
+      if (inDraft) inDraft.spot = spot;
+      const photo = inDraft ?? journal.patch("photo", photoId, { spot });
       // A check-in still without a spot (no fix at the time) takes its first photo's.
-      const c = photo && journal.get("checkin", photo.checkinId);
+      const c = photo && getCheckin(photo.checkinId);
       if (c && !c.placeId && !c.spot) setSpot(c.id, spot);
     };
     const fresh = position && Date.now() - position.at < 2 * 60_000 ? position : undefined;
@@ -484,7 +556,9 @@ export function mountApp(root: HTMLElement): AppHandle {
     const place = page === undefined && selectedId && !isStationSelection(selectedId) ? places.find((p) => p.id === selectedId) : undefined;
     const now = Date.now();
     const id = newCheckinId();
-    journal.put({ kind: "checkin", id, at: now, createdAt: now, zone: place ? zoneOf(place) : phoneZone(), ...(place ? { placeId: place.id } : {}) });
+    // A draft until Save (2026-12-10); a draft still open is replaced (its sheet was open, so this can't happen from a tap).
+    discardDraft();
+    draft = { checkin: { kind: "checkin", id, changedAt: now, at: now, createdAt: now, zone: place ? zoneOf(place) : phoneZone(), ...(place ? { placeId: place.id } : {}) }, photos: [] };
     // Ask once more that WebKit keep the app's storage (M7 asks before the first map download).
     void navigator.storage?.persist?.().catch(() => undefined);
     if (!place) locateCheckin(id, false);
@@ -492,6 +566,7 @@ export function mountApp(root: HTMLElement): AppHandle {
   }
 
   function openCheckin(id: string, fromJaplan = false): void {
+    checkinSheet.setTitle(isDraft(id) ? "New check-in" : "Check-in");
     checkinPanel.show(id);
     // From Japlan, the head button goes back to the day it came from.
     checkinSheet.setBack(
@@ -537,7 +612,7 @@ export function mountApp(root: HTMLElement): AppHandle {
   }
 
   function setSpot(id: string, p: Spot): void {
-    const r = journal.get("checkin", id);
+    const r = getCheckin(id);
     if (!r || r.placeId) return; // linked to a place meanwhile
     const spot = { lat: p.lat, lng: p.lng, accuracy: Math.round(p.accuracy) };
     updateCheckin(id, { spot, zone: spotZone(spot) });
@@ -548,9 +623,16 @@ export function mountApp(root: HTMLElement): AppHandle {
     return (spot && regionAt(spot, regions)?.timeZone) ?? phoneZone();
   }
 
-  /** Change some of a check-in's fields; one set to undefined is dropped. */
+  /** Change some of a check-in's fields (the draft's, before Save); one set to undefined is dropped. */
   function updateCheckin(id: string, patch: Partial<Omit<CheckinRecord, "kind" | "id" | "changedAt" | "deleted">>): void {
-    journal.patch("checkin", id, patch);
+    if (!isDraft(id)) {
+      journal.patch("checkin", id, patch);
+      return;
+    }
+    const next: Record<string, unknown> = { ...draft!.checkin, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    draft!.checkin = next as unknown as CheckinRecord;
+    checkinPanel.refresh();
   }
 
   /** The area at a check-in's spot, as Here names it ("Gion"). */
@@ -565,7 +647,7 @@ export function mountApp(root: HTMLElement): AppHandle {
   }
 
   function checkinView(id: string): CheckinView | undefined {
-    const r = journal.get("checkin", id);
+    const r = getCheckin(id);
     if (!r) return undefined;
     const place = r.placeId ? places.find((p) => p.id === r.placeId) : undefined;
     const region = place ? regionById(place.region) : r.spot ? regionAt(r.spot, regions) : undefined;
@@ -577,6 +659,7 @@ export function mountApp(root: HTMLElement): AppHandle {
       ...(locating.has(id) ? { locating: locating.get(id) } : {}),
       photos: photosOf(id),
       adding: adding.get(id) ?? 0,
+      draft: isDraft(id),
     };
   }
 

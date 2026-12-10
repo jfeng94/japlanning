@@ -2737,3 +2737,57 @@ button {
   background: var(--chip);
   font-size: 0.85rem;
 }
+
+/* A check-in not saved yet (2026-12-10): Save, and the question before throwing one away. */
+.checkin-save {
+  align-self: stretch;
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font: inherit;
+  font-weight: 700;
+}
+
+.checkin-discard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--bad);
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--bad) 8%, var(--bg-raised));
+}
+
+.checkin-discard p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.checkin-discard-buttons {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.checkin-discard-no,
+.checkin-discard-yes {
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.checkin-discard-no {
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--fg);
+}
+
+.checkin-discard-yes {
+  border: 0;
+  background: var(--bad);
+  color: #fff;
+}

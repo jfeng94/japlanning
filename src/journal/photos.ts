@@ -7,7 +7,7 @@
  * - **thumb**: about 400 px, for the rows of thumbnails.
  * The app's copies are JPEG: WebKit can't encode WebP from a canvas.
  */
-import { createStore, del, get, set } from "idb-keyval";
+import { createStore, del, get, keys, set } from "idb-keyval";
 import { localAt } from "../plan/time.ts";
 
 export type Variant = "full" | "display" | "thumb";
@@ -20,6 +20,22 @@ export interface PhotoBlobs {
   get(id: string, variant: Variant): Promise<Blob | undefined>;
   /** All three copies of a photo. */
   remove(id: string): Promise<void>;
+  /** Every photo with a copy stored. */
+  ids(): Promise<string[]>;
+}
+
+/** The photo ids among stored keys ("abc:full" → "abc"), once each. */
+export function idsOfKeys(stored: readonly unknown[]): string[] {
+  return [...new Set(stored.filter((k): k is string => typeof k === "string" && k.includes(":")).map((k) => k.slice(0, k.lastIndexOf(":"))))];
+}
+
+/**
+ * The stored photos no record knows: a draft's photos when the app closed
+ * before Save or discard (2026-12-10). `known` is every photo record's id,
+ * removed ones included.
+ */
+export function orphanPhotos(stored: readonly string[], known: ReadonlySet<string>): string[] {
+  return stored.filter((id) => !known.has(id));
 }
 
 const key = (id: string, variant: Variant) => `${id}:${variant}`;
@@ -33,6 +49,7 @@ export function createIdbPhotoBlobs(dbName = "japlanning-photos", storeName = "b
     remove: async (id) => {
       for (const v of VARIANTS) await del(key(id, v), store);
     },
+    ids: async () => idsOfKeys(await keys(store)),
   };
 }
 
@@ -47,6 +64,7 @@ export function createMemoryPhotoBlobs(): PhotoBlobs & { size(): number } {
     remove: async (id) => {
       for (const v of VARIANTS) blobs.delete(key(id, v));
     },
+    ids: async () => idsOfKeys([...blobs.keys()]),
   };
 }
 

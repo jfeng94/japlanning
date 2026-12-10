@@ -67,6 +67,17 @@ recover from the white screen (gotcha 15) lost his bookmarks.
    photo picker works in a Home Screen app), or change the time ("I was
    here at lunch"); it saves as you go, and Delete removes it.
 
+**Save before it counts** (Jerry, 2026-12-10: "checking in should
+require a save before committing"). The flag opens a *New check-in*:
+a draft, kept out of the journal, with a Save button where Delete would
+be. Save records it (and its photos) and closes the sheet with
+"Checked in at …"; closing it throws the draft away, asking first
+("Discard this check-in?") when it holds a note, a name or photos, and
+quietly when it holds nothing but the time and place. A draft's photos
+are stored as they're added and deleted with it; any left by a draft
+the app closed on are deleted at the next launch. A check-in already
+saved still saves as you go, with Delete.
+
 **A name of your own** (Jerry, 2026-12-02) for a check-in that isn't at
 a known place: the sheet's heading is a field, with what it would be
 called otherwise ("Near Kiyosumi") as its placeholder. The name is its

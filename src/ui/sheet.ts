@@ -15,6 +15,14 @@ export interface Sheet {
    * (Japlan's event card, 2026-12-01), or with no handler, back into close.
    */
   setBack(onBack?: () => void, label?: string): void;
+  /**
+   * Ask before closing (a check-in not saved yet, 2026-12-10): the guard
+   * runs on every close (×, the backdrop, Escape) and returns false to keep
+   * the sheet open. Without one, the sheet closes as before.
+   */
+  setCloseGuard(guard?: () => boolean): void;
+  /** Change the heading ("New check-in" while unsaved). */
+  setTitle(title: string): void;
 }
 
 const CLOSE_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
@@ -49,6 +57,7 @@ export function createSheet(root: HTMLElement, title: string, onOpen?: () => voi
   const closeButton = aside.querySelector<HTMLButtonElement>(".sheet-close")!;
   let isOpen = false;
   let onBack: (() => void) | undefined;
+  let guard: (() => boolean) | undefined;
   const head = aside.querySelector<HTMLElement>(".sheet-head")!;
   const closeLabel = `Close ${title}`;
   const drawClose = () => {
@@ -73,6 +82,7 @@ export function createSheet(root: HTMLElement, title: string, onOpen?: () => voi
     },
     close() {
       if (!isOpen) return;
+      if (guard && !guard()) return;
       isOpen = false;
       openSheets.delete(sheet);
       backdrop.classList.remove("is-open");
@@ -84,6 +94,13 @@ export function createSheet(root: HTMLElement, title: string, onOpen?: () => voi
       onBack = handler;
       closeButton.setAttribute("aria-label", handler ? (label ?? "Back") : closeLabel);
       drawClose();
+    },
+    setCloseGuard(next) {
+      guard = next;
+    },
+    setTitle(next) {
+      aside.querySelector("h2")!.textContent = next;
+      aside.setAttribute("aria-label", next);
     },
   };
 

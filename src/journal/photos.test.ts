@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gpsFromJpeg, readExifGps } from "./exif.ts";
-import { createMemoryPhotoBlobs, fitWithin, photoFileName } from "./photos.ts";
+import { createMemoryPhotoBlobs, fitWithin, idsOfKeys, orphanPhotos, photoFileName } from "./photos.ts";
 
 /** A JPEG's first bytes with an Exif block holding a GPS IFD, as an iPhone writes it. */
 function jpegWithGps(opts: { le: boolean; lat: [number, number, number]; latRef: string; lng: [number, number, number]; lngRef: string; error?: number }): DataView {
@@ -70,5 +70,11 @@ describe("photos", () => {
     await blobs.remove("p");
     expect(await blobs.get("p", "full")).toBeUndefined();
     expect(blobs.size()).toBe(1);
+    expect(await blobs.ids()).toEqual(["q"]);
+  });
+
+  it("finds stored photos no record knows (a draft never saved)", () => {
+    expect(idsOfKeys(["a1:full", "a1:thumb", "b2:display", 7, "junk"])).toEqual(["a1", "b2"]);
+    expect(orphanPhotos(["a1", "b2", "c3"], new Set(["a1", "c3"]))).toEqual(["b2"]);
   });
 });

@@ -29,6 +29,8 @@ export interface CheckinView {
   photos: string[];
   /** Photos still being shrunk and saved. */
   adding: number;
+  /** Not saved yet (Jerry, 2026-12-10): a check-in made with the flag waits for Save. */
+  draft: boolean;
 }
 
 export interface CheckinSheetHandlers {
@@ -41,6 +43,8 @@ export interface CheckinSheetHandlers {
   onLink(id: string, placeId: string | undefined): void;
   /** Ask for the location again ("Use my location"). */
   onLocate(id: string): void;
+  /** Save a draft: it becomes a check-in. */
+  onSave(id: string): void;
   onDelete(id: string): void;
   onPlaceCard(placeId: string): void;
   onShowOnMap(id: string): void;
@@ -60,6 +64,8 @@ export interface CheckinSheet {
   flush(): void;
   /** The check-in on show. */
   current(): string | undefined;
+  /** Ask before throwing away a draft that has something in it; `discard` runs on yes. */
+  askDiscard(discard: () => void): void;
 }
 
 /** A pause in typing this long saves the note or the name. */
@@ -148,7 +154,21 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
   };
   photoButtons.append(picker("Camera", "camera"), picker("Photos", "library"));
   photos.append(thumbs, photoButtons);
-  root.append(where, whenRow, noteInput, photos, actions, del);
+  // A draft (2026-12-10): Save makes it a check-in; closing throws it away, asking first if it holds anything.
+  const save = button("checkin-save", "Save check-in", () => {
+    if (id === undefined) return;
+    flush();
+    h.onSave(id);
+  });
+  const discardBar = el("div", "checkin-discard");
+  discardBar.hidden = true;
+  const discardText = el("p", undefined, "Discard this check-in? It isn't saved, so its note and photos go with it.");
+  const discardYes = button("checkin-discard-yes", "Discard", () => undefined);
+  const discardNo = button("checkin-discard-no", "Keep editing", () => (discardBar.hidden = true));
+  const discardButtons = el("div", "checkin-discard-buttons");
+  discardButtons.append(discardNo, discardYes);
+  discardBar.append(discardText, discardButtons);
+  root.append(discardBar, where, whenRow, noteInput, photos, actions, save, del);
   /** The photos the thumbnails were drawn for, so a note's save doesn't redraw them. */
   let thumbsKey = "";
 
@@ -203,7 +223,11 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
     if (document.activeElement !== noteInput && !note.pending() && noteInput.value !== (r.note ?? "")) noteInput.value = r.note ?? "";
     drawThumbs(v);
 
+    // A draft saves or is thrown away; only a saved check-in leads on to its place or the map, or deletes.
+    save.hidden = !v.draft;
+    del.hidden = v.draft;
     actions.replaceChildren();
+    if (v.draft) return;
     if (v.place) {
       const placeId = v.place.id;
       actions.append(button("checkin-action", "Place card", () => h.onPlaceCard(placeId)));
@@ -277,7 +301,7 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
       where.append(line);
       return;
     }
-    line.textContent = v.locating === "off" ? "Location is off in Settings, so this check-in has no spot yet." : "Couldn't get your location. Saved without a spot.";
+    line.textContent = v.locating === "off" ? "Location is off in Settings, so this check-in has no spot yet." : "Couldn't get your location, so this check-in has no spot yet.";
     where.append(line, button("chip checkin-locate", "Use my location", () => h.onLocate(r.id)));
   }
 
@@ -285,6 +309,7 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
     show(next) {
       flush();
       disarm();
+      discardBar.hidden = true;
       id = next;
       thumbsKey = "";
       noteInput.value = h.view(next)?.record.note ?? "";
@@ -294,6 +319,14 @@ export function mountCheckinSheet(body: HTMLElement, h: CheckinSheetHandlers): C
     refresh,
     flush,
     current: () => id,
+    askDiscard(discard) {
+      discardYes.onclick = () => {
+        discardBar.hidden = true;
+        discard();
+      };
+      discardBar.hidden = false;
+      body.scrollTop = 0;
+    },
   };
 }
 

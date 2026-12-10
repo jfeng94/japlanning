@@ -533,7 +533,7 @@ proposal in `docs/proposals/` before work starts.
 - **Check-ins** (2026-12-02, `docs/proposals/check-ins.md`): the
   header's flag (the icon Jerry picked) checks in at an open card's
   place, else where the phone is, offering a known place within about
-  50 m. A note and photos (2026-12-02: a Camera button for iOS's camera
+  50 m; it opens a draft that only counts once saved (2026-12-10). A note and photos (2026-12-02: a Camera button for iOS's camera
   screen, a Photos button for the library, each kept at full size beside
   a display copy and a thumbnail); Settings → Backup saves them to Files
   through the share sheet (the JSON and only the new photos each time)
