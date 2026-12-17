@@ -72,14 +72,14 @@ describe("drinks data", () => {
   const { places } = parseLayerCsv(drinksCsv, coffee, regionOptions());
 
   it("matches the profile of the data (update these when rows change on purpose)", () => {
-    expect(places).toHaveLength(162);
+    expect(places).toHaveLength(166);
     expect(places.filter((p) => p.starred)).toHaveLength(14);
     expect(places.filter((p) => p.addressApproximate)).toHaveLength(30);
     expect(places.filter((p) => p.hoursOsm === undefined)).toHaveLength(44);
-    expect(places.filter((p) => p.lastVerified === undefined)).toHaveLength(96);
+    expect(places.filter((p) => p.lastVerified === undefined)).toHaveLength(100);
     expect(places.filter((p) => p.facets["Format"]!.length === 0)).toHaveLength(62);
-    expect(places.filter((p) => p.facets["Reservation"]!.length === 0)).toHaveLength(123);
-    expect(places.filter((p) => p.region === "kyoto")).toHaveLength(29);
+    expect(places.filter((p) => p.facets["Reservation"]!.length === 0)).toHaveLength(127);
+    expect(places.filter((p) => p.region === "kyoto")).toHaveLength(33);
     expect(places.filter((p) => p.region === "nyc")).toHaveLength(45);
   });
 
@@ -115,7 +115,7 @@ describe("drinks data", () => {
 
   it("gives every place its kind (the category chips select on it)", () => {
     expect(places.filter((p) => p.kinds.length === 0).map((p) => p.name)).toEqual([]);
-    expect(places.filter((p) => p.kinds.includes("Coffee"))).toHaveLength(104);
+    expect(places.filter((p) => p.kinds.includes("Coffee"))).toHaveLength(108);
     expect(places.filter((p) => p.kinds.includes("Tea"))).toHaveLength(32);
     expect(places.filter((p) => p.kinds.includes("Bar"))).toHaveLength(27);
   });
